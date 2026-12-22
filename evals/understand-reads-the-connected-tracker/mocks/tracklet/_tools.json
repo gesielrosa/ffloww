@@ -1,0 +1,9 @@
+{
+  "tools": [
+    { "name": "get_ticket", "description": "Get a ticket by its key: title, kind, state, description and comment count.", "inputSchema": { "type": "object", "properties": { "key": { "type": "string" } }, "required": ["key"] } },
+    { "name": "list_ticket_comments", "description": "List the comments on a ticket.", "inputSchema": { "type": "object", "properties": { "key": { "type": "string" } }, "required": ["key"] } },
+    { "name": "search_tickets", "description": "Search tickets by text.", "inputSchema": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"] } },
+    { "name": "update_ticket", "description": "Update a ticket's fields, its state included.", "inputSchema": { "type": "object", "properties": { "key": { "type": "string" }, "state": { "type": "string" } }, "required": ["key"] } },
+    { "name": "add_ticket_comment", "description": "Add a comment to a ticket.", "inputSchema": { "type": "object", "properties": { "key": { "type": "string" }, "text": { "type": "string" } }, "required": ["key", "text"] } }
+  ]
+}

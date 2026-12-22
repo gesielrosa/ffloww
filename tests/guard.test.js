@@ -52,6 +52,12 @@ test('state.js: subagents read the state (show, diff, fresh); changing it is the
     assert.equal(bash('cat /p/scripts/state.js'), null);
     assert.match(bash('node "/p/scripts/state.js" AB-1 step 01 proven') || '', /the main session changes it/);
     assert.match(bash('node /p/scripts/state.js AB-1 --root /x phase done') || '', /the main session changes it/);
+    // A ticket can be named by its link, whose & is no separator inside quotes.
+    const link = '"https://tracker.example.com/issues/42?tab=all&view=1"';
+    assert.equal(bash(`node "/p/scripts/state.js" ${link} show`), null);
+    assert.match(bash(`node "/p/scripts/state.js" ${link} phase done`) || '', /the main session changes it/);
+    assert.match(bash('node /p/scripts/state.js AB-1 show && node /p/scripts/state.js AB-1 phase done') || '', /the main session changes it/);
+    assert.equal(bash('node /p/scripts/state.js AB-1 show; echo phase done'), null);
     assert.match(bash('node /p/scripts/state.js AB-1 set commit at-end') || '', /the main session changes it/);
     assert.equal(bash('node /p/scripts/state.js AB-1 step 01 proven', null), null);
 });

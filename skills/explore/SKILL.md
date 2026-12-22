@@ -26,7 +26,7 @@ Diverge before converging: understand the full context, then lay out more than o
 viable way forward, keeping the first idea as one option among several. Every claim
 about the code rests on a `file:line` reference you have read.
 
-A ticket whose type in `understanding.md` is **Bug** is explored from a red reproduction
+A ticket whose type in `understanding.md` is a **bug** is explored from a red reproduction
 first: read [BUG.md](BUG.md) and follow it alongside the mapping, before surfacing
 options.
 

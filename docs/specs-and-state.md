@@ -9,7 +9,7 @@ so the work survives context compaction and any skill can resume from it.
 ```
 .specs/
   CONVENTIONS.md            # shared contract, kept current until edited
-  PROJECT.md                # the project profile: proof commands, commit policy, PR format
+  PROJECT.md                # the project profile: tracker, proof commands, commit policy, PR format
   <ticket-id>/
     state.md                # single source of truth (see below)
     understanding.md        # problem, scope, acceptance criteria (+ design notes)
@@ -23,7 +23,7 @@ so the work survives context compaction and any skill can resume from it.
       NN-<slug>.md          # one spec per step: executor, spec, changes, proof, evidence, gate
     verification.md         # whole-ticket check, one entry per acceptance criterion
     evidence/               # full proof logs, written by the proof runner
-    assets/                 # Figma exports, screenshots, reference images
+    assets/                 # design exports, screenshots, reference images
     spike/                  # probes that measured a deciding claim (created by /flow:explore)
     pr.md                   # PR/MR draft (created by /flow:ship)
 ```
@@ -31,12 +31,20 @@ so the work survives context compaction and any skill can resume from it.
 `/flow:start` scaffolds all of this by running `init_spec.js`. The scaffolder is
 idempotent — re-running on an existing ticket overwrites nothing.
 
+A ticket's folder is named by its id, as the tracker writes it (`AB-1234`, `AB#1234`,
+`PAY-42`, `42`). The scripts take every form of a ticket to the same folder: a `#42` or an
+`acme/labels#42` loses its sign, and a link gives the id in it
+(`scripts/lib/ticket.js`), so `/flow:start https://github.com/acme/labels/issues/42`
+starts `.specs/42/`, with the link recorded in `understanding.md`. A link that holds no
+id (a card with a hash) is passed beside one: `init_spec.js CARD-7 --link "<url>"`.
+
 ## `CONVENTIONS.md` — the shared contract
 
 Written into the project by `/flow:start` and read by every phase at start. It is how
 independent skills stay consistent without referencing each other's files, and the one
 home of the rules they share: the commands and how a phase ends, the state rules, the
-roles, the gate protocol, the git/PR policy, and the principles.
+roles, how systems outside the repository are settled and read, the gate protocol, the
+git/PR policy, and the principles.
 
 Its first line is a stamp with the hash of its body. While the body still matches the
 stamp, `/flow:start` refreshes the file to the installed version of the flow; so it
@@ -49,13 +57,19 @@ contract, `/flow:start` warns and `/flow:upgrade` merges them into the current o
 
 What the flow has learned about the project that every ticket needs and none should
 learn twice. `/flow:start` writes it once, empty, and from then on it is yours. While
-it is still empty, the scaffolder lists what the repository shows (the remote's default
-branch, a pull-request template, the manifests and their test, lint and build scripts,
-the CI files, recent commit subjects), and `/flow:start` proposes the profile's first
+it is still empty, the scaffolder lists what the repository shows (the remote's host, the
+ticket ids recent commits cite, the remote's default branch, a pull-request template, the
+manifests and their test, lint and build scripts, the CI files, recent commit subjects),
+and `/flow:start` proposes the profile's first
 values from that in one message, for you to confirm or correct in one reply; it writes
 only what you confirm. Say you would rather fill it as tickets go and the offer ends.
 `init_spec.js --profile-hints` prints that list anytime. The profile holds:
 
+- **Tickets and designs**: `Tracker`, the system and project the tickets live in, which
+  `/flow:understand` writes after the first ticket it reads; `Ticket reference`, how a
+  commit or a PR names its ticket so the tracker links it (`AB#1234`, `Fixes #42`,
+  `PAY-42`); and `Designs`, the design tool, which `/flow:design` writes the same way. They
+  name the system, not the tool that reads it, which is each machine's.
 - **Proof commands**: each command the flow uses as proof here, with the flags that
   make its output valid evidence and how long it takes, and `Fast ends at`, the longest
   a proof may take and still run in every step. `/flow:plan` starts its proof strategy
@@ -309,7 +323,8 @@ by item, and changes nothing; `--apply` then makes the mechanical part:
 - an unedited earlier `CONVENTIONS.md` or `steps/_TEMPLATE.md` is replaced by the
   current one, recognized from `scripts/history/` (every contract and step template
   the flow has written);
-- a project without a profile gets the empty `PROJECT.md`;
+- a project without a profile, or with an earlier version's empty one, gets the current
+  empty `PROJECT.md`; one that holds anything is yours, and stays;
 - a `state.md` in an older shape is rewritten in the current format by
   `state.js normalize`: canonical front matter (a missing `route` becomes `full`), the
   step specs' Status lines in sync, "Where we are" regenerated, one log entry.

@@ -189,6 +189,14 @@ test('reads the step shapes models write by hand, and keeps extra keys', () => {
     assert.equal(nextMove(s.fields).skill, '/flow:execute');
 });
 
+test('the title the tracker gives replaces the id a ticket started with', () => {
+    const p = project('42');
+    run('state.js', ['42', 'set', 'title', 'Export "CSV" for $1', '--root', p.root]);
+    const text = fs.readFileSync(path.join(p.dir, 'state.md'), 'utf8');
+    assert.equal(parseState(text).fields.title, 'Export "CSV" for $1');
+    assert.match(text, /^# 42 — Export "CSV" for \$1$/m);
+});
+
 test('a title with quotes stays valid', () => {
     const p = project('AB-3');
     run('init_spec.js', ['AB-4', '--root', p.root, '--title', 'Add "CSV" export']);

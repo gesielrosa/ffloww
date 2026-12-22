@@ -8,7 +8,7 @@ context channel is the first-class home for that.
 
 Tacit knowledge that the ticket and the code do not carry:
 
-- **Links** — Slack threads, docs, related PRs or incidents, dashboards.
+- **Links** — chat threads, docs, related PRs or incidents, dashboards.
 - **Constraints** — hard limits: "do not touch X", "must keep Y backward-compatible",
   deadlines.
 - **Out-of-ticket decisions** — verbal or async decisions never written in the ticket.

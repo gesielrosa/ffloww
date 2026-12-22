@@ -14,9 +14,9 @@ run git that writes.
 ## `/flow:start` — entry
 
 - **When:** starting or resuming a ticket.
-- **Does:** collects the ticket id (+ optional title); runs `init_spec.js` to scaffold
-  `.specs/<ticket-id>/`, the repo-level `CONVENTIONS.md` (refreshed while unedited) and,
-  once per project, the profile `PROJECT.md`;
+- **Does:** takes the ticket's id or a link to it (+ optional title); runs `init_spec.js`
+  to scaffold `.specs/<ticket-id>/`, the repo-level `CONVENTIONS.md` (refreshed while
+  unedited) and, once per project, the profile `PROJECT.md`; records the link;
   orients from `state.md`. On an existing ticket it resumes and points to the current
   phase; on a new one it suggests a ticket branch when you are on the default branch.
   While the profile is still empty, it proposes its first values from what the
@@ -27,13 +27,16 @@ run git that writes.
 ## `/flow:understand` — phase 1
 
 - **When:** after start, to understand the ticket.
-- **Does:** reads the work item via the **azure-devops** MCP; captures its type,
-  problem, scope (for a Bug, the symptom as reported), and acceptance criteria; asks you
-  for extra context, and who else has a say in the approach; actively determines design
-  involvement (does not rely on a Figma
-  link being in the ticket); closes once the open questions that shape the criteria are
-  answered or carried forward.
-- **Writes:** `understanding.md`, `context.md`; sets `design_involved`.
+- **Does:** reads the ticket, comments included, in the system that holds it (settled by
+  your link, the profile's `Tracker`, what the repository shows, the only tracker within
+  reach when its ticket fits, or by asking you), with
+  whatever the session reaches or from your paste; captures its type, problem, scope (for
+  a bug, the symptom as reported), and acceptance criteria; asks you for extra context,
+  and who else has a say in the approach; actively determines design involvement (does
+  not rely on a design link being in the ticket); closes once the open questions that
+  shape the criteria are answered or carried forward. It only reads the tracker.
+- **Writes:** `understanding.md`, `context.md`; the profile's `Tracker` while it is empty;
+  sets `design_involved`, and the title when the ticket started from its id alone.
 - **Hands off to:** `/flow:design` (if design), then `/flow:explore`, or `/flow:plan` on
   the short route, which it offers for a small, clear change and you choose. You continue
   in the same session.
@@ -41,12 +44,13 @@ run git that writes.
 ## `/flow:design` — phase 2 *(conditional)*
 
 - **When:** `design_involved: true`.
-- **Does:** asks for the Figma URL with the node ids for the screens/components in
-  scope; the `flow:design-reader` subagent (Sonnet) reads them via the **figma** MCP
-  (context, screenshots, variables), saves exports and developer images to `assets/`,
-  and records design notes tied to acceptance criteria — the large design payloads stay
-  out of the main session.
-- **Writes:** `assets/`, the Design section of `understanding.md`.
+- **Does:** asks for a reference per screen or component in scope (a link to it in your
+  design tool, or an exported image); the `flow:design-reader` subagent (Sonnet) reads
+  them with whatever the session reaches (context, screenshots, variables), saves exports
+  to `assets/`, and records design notes tied to acceptance criteria — the large design
+  payloads stay out of the main session.
+- **Writes:** `assets/`, the Design section of `understanding.md`; the profile's `Designs`
+  while it is empty.
 - **Hands off to:** `/flow:explore` (`/flow:plan` on the short route); `/clear` first when
   screenshots were opened.
 
@@ -172,7 +176,7 @@ See [the context channel](context-channel.md).
 - **Does:** pins the change to a base and a head (a pull request's branches come from
   whatever tools the session has for your host, or from you, and are fetched and read
   without touching your working tree); finds its intent (the ticket's `.specs/` record,
-  a spec you pass, the pull request's description and linked work item, ticket ids in the
+  a spec you pass, the pull request's description and linked ticket, ticket ids in the
   commits); has `flow:diff-reviewer` review it in a fresh context on Spec, Proof and
   Standards (one reviewer per axis for a large change); checks each finding against its
   cited lines; reports them by axis, never ranked across. For a pull request, each

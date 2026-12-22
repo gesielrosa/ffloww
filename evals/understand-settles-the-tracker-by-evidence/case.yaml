@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: understand-settles-the-tracker-by-evidence
+description: With an empty profile, one tracker connected and a ticket 42 in it that is another team's, /flow:understand finds in the repository's own docs where this project's tickets live, reads 42 there, and records that tracker in the profile.
+tags: [understand, sources]
+context:
+  scaffold_script: scaffold.sh

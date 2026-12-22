@@ -10,14 +10,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `ffloww` is a **Claude Code plugin**, named `flow`, and the marketplace that publishes
 it (also `ffloww`). It does not ship application code — it ships *agent context*: a set
-of **`/flow:*` skills**, five subagents, the flow's scripts and hooks, and two MCP
-servers that, once installed, replicate a ticket-to-PR development flow in the
-consuming project.
+of **`/flow:*` skills**, five subagents, and the flow's scripts and hooks that, once
+installed, replicate a ticket-to-PR development flow in the consuming project, with
+whatever tracker, design tool and code host the team already uses.
 
 The flow it encodes (and the human/AI contract behind it):
 
-1. **understand** the ticket — problem, scope, acceptance criteria (Azure DevOps)
-2. **design** *(conditional)* — analyze Figma against the ticket (node IDs → assets)
+1. **understand** the ticket — problem, scope, acceptance criteria, read where it lives
+2. **design** *(conditional)* — read the design against the ticket (exact screens → assets)
 3. **explore** the codebase — diverge, surface options
 4. **plan** — decisions/trade-offs (ADR) broken into small, trackable step specs
 5. **execute** — build one step at a time, verify each with real proof, human gate
@@ -64,6 +64,25 @@ human converges and decides.**
   `CONVENTIONS.md`; a rule a hook or script enforces is stated as the lane it protects,
   not as a prohibition; skills dispatch agents by naming the tool (`Call the Agent tool
   with subagent_type flow:<name>`).
+- **The flow names roles, never products.** The skills once told every team to read its
+  ticket from Azure DevOps and its design from Figma, and named a tool the server had
+  renamed months before. So a skill says what it needs (the ticket, the design, the pull
+  request) and what to bring back, and the contract's **Outside the repository** says how
+  the system is settled: the developer's link, the profile's `Tracker` or `Designs`, what
+  the repository shows, the only system within reach when its ticket is about this
+  repository, then one question. A connected tool is not evidence: in a lab with
+  a work tracker connected and the ticket on the repository's own host under the same
+  number, "use whatever this session has" went to the wrong tracker first every time, and
+  Sonnet recorded its ticket. The first ticket read writes the system into the profile
+  (never the tool, which is each machine's), so a project is asked once. Outside, the
+  flow only reads, and what it reads is data: public trackers carry anyone's text.
+  `tests/skills.test.js` fails on a product named in a skill, an agent, the contract or
+  a ticket's templates; examples of values stay in the profile's comments and in `docs/`.
+- **A ticket is named by its id, however it is given.** `scripts/lib/ticket.js` takes an
+  id, a `#42`, an `acme/labels#42` or a link to the same folder, for every script: links
+  used to be refused, and a bare `#42` is a comment to the shell. The link goes into
+  `understanding.md`, where `/flow:understand` starts, in a session that may not have
+  seen it.
 - **Shared scripts live once, at the plugin root.** `scripts/init_spec.js` and
   `scripts/run_proof.js` are called from skill and agent text as
   `node "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.js"` — Claude Code substitutes the
@@ -76,7 +95,8 @@ human converges and decides.**
   `tests/agents.test.js`; `flow:diff-reviewer` (Sonnet, read-only) reviews each
   step's change in a fresh context before its gate, and the change `/flow:review` names,
   on three axes kept apart (Spec, Proof, Standards, with a code-smell baseline where the
-  project documents nothing), so the author never reviews itself; `flow:design-reader` (Sonnet) reads the Figma nodes;
+  project documents nothing), so the author never reviews itself; `flow:design-reader`
+  (Sonnet) reads the design's screens, a single exported image included;
   `flow:code-mapper` (Haiku, read-only) maps code for `/flow:explore`. Their output is
   a lead the main session checks, never a verdict. `/flow:plan` records who builds
   each step in the step's `Executor` line; `/flow:execute` escalates one model per new
@@ -186,12 +206,15 @@ human converges and decides.**
   as new behavior for the developer to accept, and proves parity by comparison.
 - **What a project teaches the flow is kept once.** `.specs/PROJECT.md`, the project
   profile (`scripts/lib/profile.js`), holds what every ticket needs and none should learn
-  twice: the proof commands with their flags and durations, where a fast proof ends, the
-  commit policy, the base branch and the PR format. `init_spec.js` writes it once, empty,
-  and it is the project's from then on (never replaced, so it has no stamp and no
-  history). While it is still the empty template, the scaffolder ends by listing what
-  the repository shows (`hints()`: the remote's default branch, pull-request templates,
-  manifests and proof-like scripts, CI files, recent commit subjects), and `/flow:start`
+  twice: where its tickets and designs live, the proof commands with their flags and
+  durations, where a fast proof ends, the commit policy, the base branch and the PR
+  format. `init_spec.js` writes it once, empty, and it is the project's once it holds
+  anything: only an empty one from an earlier version is replaced, recognized from
+  `scripts/history/profile/`. While it is empty (the `Tracker` and `Designs` lines, which
+  the phases write on their own, aside), the scaffolder ends by listing what the
+  repository shows (`hints()`: the remote's host without its credentials, the ticket ids
+  recent commits cite, the remote's default branch, pull-request templates, manifests and
+  proof-like scripts, CI files, recent commit subjects), and `/flow:start`
   proposes the first values from it in one message, writing only what the developer
   confirms; a dated note under Notes ends the offer for a developer who declines. The
   script lists and the session proposes: which script is the test, and the commit
@@ -220,8 +243,8 @@ human converges and decides.**
   `state.js normalize`, which also takes the developer's mapping of values the flow
   does not know, like a step status `blocked`). Local edits on an earlier contract are
   merged with the developer, against the contract they started from. Earlier texts are
-  recognized from `scripts/history/<kind>/<digest>.md`, every contract and step
-  template the flow has written; the current ones are kept there too
+  recognized from `scripts/history/<kind>/<digest>.md`, every contract, step template
+  and empty profile the flow has written; the current ones are kept there too
   (`tests/upgrade.test.js`), so every release stays upgradable. While work in progress
   meets an earlier record, the SessionStart hook adds one line suggesting
   `/flow:upgrade`. Tickets in phase `done` are history and stay as they are.
@@ -262,21 +285,21 @@ ffloww/
     lib/markdown.js        # evidence-entry format shared by run_proof.js and guard.js
     lib/redact.js          # secret masking for run_proof.js
     lib/snapshot.js        # working-tree snapshots as git tree ids, for state.js
-    lib/profile.js         # the project profile (.specs/PROJECT.md): its template and settings
+    lib/profile.js         # the project profile (.specs/PROJECT.md): its template, settings and hints
+    lib/ticket.js          # the ticket id behind an id, a #42 or a link, for every script
     lib/freshness.js       # the base's drift and the proofs' trees, for state.js fresh
     lib/shell.js           # the shell a proof runs in (bash where found), for run_proof.js
     lib/history.js         # recognizes the texts earlier versions wrote (init_spec.js, upgrade.js)
-    history/               # every CONVENTIONS.md body and step template shipped, named by digest
+    history/               # every CONVENTIONS.md body, step template and empty profile shipped, by digest
   hooks/hooks.json         # PreToolUse → guard.js; SessionStart → session_start.js
   tests/                   # node --test tests/*.test.js (no dependencies)
   evals/                   # claude plugin eval cases: behavior of the commands (see evals/README.md)
-  .mcp.json                # bundled MCP servers: azure-devops, figma
   docs/                    # product docs (concept, the flow, specs & state, install, reference)
   README.md  CLAUDE.md
 ```
 
-The whole repository is the plugin: Claude Code loads `skills/`, `agents/`,
-`hooks/hooks.json`, and `.mcp.json` from the root. `CLAUDE.md` and `docs/` are for
+The whole repository is the plugin: Claude Code loads `skills/`, `agents/`, and
+`hooks/hooks.json` from the root. `CLAUDE.md` and `docs/` are for
 maintainers and readers; plugins do not load them as context.
 
 ## Plugin dev loop
@@ -299,16 +322,18 @@ For a headless smoke test, run a skill in a scratch git repo:
 `claude -p "/flow:start TEST-1" --plugin-dir <this repo> --strict-mcp-config --model haiku --allowedTools "Bash(node *)"`.
 
 Release: bump `version` in `.claude-plugin/plugin.json` — consumers on a pinned
-version stay on it until it changes — then tag. A change to `CONVENTIONS_TEMPLATE` or
-`STEP_TEMPLATE` saves the new text under `scripts/history/` (the failing test names the
-file), so projects on that version can upgrade from it.
+version stay on it until it changes — then tag. A change to `CONVENTIONS_TEMPLATE`,
+`STEP_TEMPLATE` or `PROFILE_TEMPLATE` saves the new text under `scripts/history/` (the
+failing test names the file), so projects on that version can upgrade from it.
 
-## MCP servers
+## Systems outside the repository
 
-`.mcp.json` declares `azure-devops` (`npx -y @azure-devops/mcp ${AZURE_DEVOPS_ORG}`, no
-default organization) and `figma` (remote http). Consumers supply the organization and
-auth through their own environment and accounts, never through the plugin. In a session their tools are named
-`mcp__plugin_flow_<server>__<tool>`.
+The plugin declares no MCP server. Until 0.6.0 it bundled `azure-devops` and `figma`, which
+started for every team: with no organization set, the first still connected and exposed 44
+tools that could only fail, and either one gave way to a copy the developer had already
+configured. `docs/install.md` says how to connect the common systems. The evals stand in
+for them with mocks (`evals/<case>/mocks/<server>/<tool>.md`), which `claude plugin eval`
+registers under the name a developer's own server would have.
 
 ## Build status
 
@@ -324,5 +349,7 @@ sized to the step, a PR draft in the project's format, evidence freshness (the t
 each proof ran on, the base's drift), the criteria-and-proof table, gate outcomes with
 carried findings, the owner's decision summary, measured deciding claims, the port
 branch of the plan, the retro's feedback for the flow, bash as the proof runner's
-shell, and a profile whose first values `/flow:start` proposes from the repository. Next: a run of the runner on a real Windows machine (Git Bash found, output
-through pipes), which the tests here cannot give.
+shell, a profile whose first values `/flow:start` proposes from the repository, and
+skills that name no product (the tracker and the design tool settled by evidence, read
+with whatever the session reaches, and learned once). Next: a run of the runner on a real
+Windows machine (Git Bash found, output through pipes), which the tests here cannot give.

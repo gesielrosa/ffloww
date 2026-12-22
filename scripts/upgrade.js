@@ -11,7 +11,8 @@
  *             steps/_TEMPLATE.md that an earlier version wrote and nobody edited is
  *             replaced by the current one, a state.md in an older shape is rewritten
  *             in the current format (through state.js normalize), and a project
- *             without a profile (PROJECT.md) gets the empty one;
+ *             without a profile (PROJECT.md), or with an earlier version's empty one,
+ *             gets the current empty one;
  *   [decide]  a change only the developer can make: local edits on an earlier contract
  *             to merge, a step status the flow does not know, a state.md it cannot read;
  *   [note]    a difference the flow works with as is.
@@ -34,7 +35,7 @@ const { STEP_TEMPLATE, conventionsFile, conventionsState, digest, writeFile } = 
 const { STATUSES, parseState, normalize, stepSpec } = require('./state');
 const { shipped } = require('./lib/history');
 const { headings, runEntries } = require('./lib/markdown');
-const { PROFILE_TEMPLATE, profilePath } = require('./lib/profile');
+const { PROFILE_TEMPLATE, profilePath, emptyTemplate } = require('./lib/profile');
 
 const INIT_SPEC = path.join(__dirname, 'init_spec.js');
 const STATE = path.join(__dirname, 'state.js');
@@ -91,12 +92,20 @@ function conventionsItem(root) {
     }
 }
 
-/** The PROJECT.md item: the profile is the project's once written, so only a missing one is an item. */
+/** The PROJECT.md item: the profile is the project's once it holds anything, so only a missing or an empty one is an item. */
 function profileItem(root) {
+    if (emptyTemplate(root) === 'earlier') {
+        return {
+            level: 'apply',
+            text: "an earlier version's empty profile: replace it with the current one",
+            done: 'replaced with the current empty profile',
+            run: () => writeFile(profilePath(root), PROFILE_TEMPLATE),
+        };
+    }
     if (fs.existsSync(profilePath(root))) return { level: 'ok', text: "the project's profile" };
     return {
         level: 'apply',
-        text: 'missing: write the empty profile, for /flow:plan to fill (proof commands, commit policy, PR format)',
+        text: 'missing: write the empty profile, for the phases to fill (tracker, proof commands, commit policy, PR format)',
         done: 'the empty profile written',
         run: () => writeFile(profilePath(root), PROFILE_TEMPLATE, { overwrite: false }),
     };

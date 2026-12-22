@@ -60,6 +60,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { snapshot, exists, changes } = require('./lib/snapshot');
 const { freshness } = require('./lib/freshness');
+const { ticketId } = require('./lib/ticket');
 
 const PHASES = ['start', 'understand', 'design', 'explore', 'plan', 'execute', 'verify', 'ship', 'done'];
 const STATUSES = ['todo', 'in-progress', 'proven', 'done'];
@@ -468,6 +469,7 @@ function apply(state, ticketDir, command, args, opts) {
             const value = need(args.slice(1).join(' ').trim(), 'value');
             if (SETTABLE[field] && !SETTABLE[field].includes(value)) throw new Error(`${field} must be one of: ${SETTABLE[field].join(', ')}`);
             f[field] = value;
+            if (field === 'title') state.body = state.body.replace(/^# .*$/m, () => `# ${f.ticket} — ${value}`);
             return { changed: true, message: `${field} = ${value}`, entries };
         }
         case 'add-step': {
@@ -573,8 +575,10 @@ function main() {
         usage();
         process.exit(1);
     }
-    if (opts.ticket.includes('/') || opts.ticket.includes('\\')) {
-        console.log('[error] ticket id must not contain path separators.');
+    try {
+        opts.ticket = ticketId(opts.ticket, opts.root);
+    } catch (err) {
+        console.log(`[error] ${err.message}`);
         process.exit(1);
     }
     const ticketDir = path.resolve(opts.root, '.specs', opts.ticket);

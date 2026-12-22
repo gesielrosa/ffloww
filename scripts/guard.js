@@ -72,17 +72,27 @@ function gitCalls(command) {
     return calls;
 }
 
-/** True when the command runs state.js with a command other than `show`, `diff` or `fresh`, which only read. */
-function mutatingState(command) {
-    const at = command.search(/state\.js["']?(\s|$)/);
-    if (at === -1) return false;
-    const tokens = command.slice(at).split(/[;&|\n]/)[0].split(/\s+/).slice(1).map((t) => t.replace(/^['"]|['"]$/g, ''));
+/** The words of a command up to its first separator, without their quotes: a separator inside quotes (a link's &) is part of its word. */
+function firstWords(text) {
     const words = [];
-    for (let i = 0; i < tokens.length; i++) {
-        if (['--root', '--reason', '--note'].includes(tokens[i])) i++;
-        else if (tokens[i] && !tokens[i].startsWith('--')) words.push(tokens[i]);
+    for (const [token] of text.matchAll(/(?:"[^"]*"|'[^']*'|[^\s;&|"'])+|[;&|\n]/g)) {
+        if (/^[;&|\n]$/.test(token)) break;
+        words.push(token.replace(/["']/g, ''));
     }
-    return words.length >= 2 && !['show', 'diff', 'fresh'].includes(words[1]);
+    return words;
+}
+
+/** True when the command runs state.js, anywhere in it, with a command other than `show`, `diff` or `fresh`, which only read. */
+function mutatingState(command) {
+    return [...command.matchAll(/state\.js["']?(?=\s|$)/g)].some((run) => {
+        const tokens = firstWords(command.slice(run.index + run[0].length));
+        const words = [];
+        for (let i = 0; i < tokens.length; i++) {
+            if (['--root', '--reason', '--note'].includes(tokens[i])) i++;
+            else if (tokens[i] && !tokens[i].startsWith('--')) words.push(tokens[i]);
+        }
+        return words.length >= 2 && !['show', 'diff', 'fresh'].includes(words[1]);
+    });
 }
 
 function stateCommand() {

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: start-takes-a-link
+description: Given a link to the ticket, /flow:start names the ticket's folder after the id in it, records the link, and names the next command with that id.
+tags: [smoke, start, sources]
+context:
+  scaffold_script: scaffold.sh

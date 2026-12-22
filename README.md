@@ -2,11 +2,12 @@
 
 **A ticket-to-PR development flow, as a Claude Code plugin.**
 
-ffloww is a Claude Code plugin, `flow` — a set of invocable `/flow:*` skills, three
-subagents on cheaper models, and the Azure DevOps and Figma MCP servers — that walk
-a developer and an AI agent through the same disciplined path on every ticket:
+ffloww is a Claude Code plugin, `flow` — a set of invocable `/flow:*` skills and five
+subagents on cheaper models — that walks a developer and an AI agent through the same
+disciplined path on every ticket:
 **understand → design → explore → plan → execute → verify → ship**, keeping a
-durable, auditable record in `.specs/`.
+durable, auditable record in `.specs/`. It works with the tracker, the design tool and
+the code host your team already has.
 
 The constant behind every step:
 
@@ -19,15 +20,16 @@ of "is this proven?" are not.
 
 | Phase | Skill | What happens |
 |---|---|---|
-| 1. Understand | `/flow:understand` | Read the ticket; capture problem + acceptance criteria |
-| 2. Design *(if any)* | `/flow:design` | Analyze the Figma against the ticket; save to `assets/` |
+| 1. Understand | `/flow:understand` | Read the ticket where it lives; capture problem + acceptance criteria |
+| 2. Design *(if any)* | `/flow:design` | Read the design against the ticket; save to `assets/` |
 | 3. Explore | `/flow:explore` | Map the code; surface options (diverge) |
 | 4. Plan | `/flow:plan` | Decide the approach (ADR); break into small steps |
 | 5. Execute | `/flow:execute` | Build one step; prove it; human gate; suggest a commit |
 | 6. Verify | `/flow:verify` | Prove a step or the whole ticket with raw evidence |
 | 7. Ship | `/flow:ship` | Assemble a PR/MR draft from the specs (suggest, don't run) |
 
-- **Entry:** `/flow:start` begins (or resumes) a ticket and scaffolds its `.specs/` record.
+- **Entry:** `/flow:start` begins (or resumes) a ticket, from its id or its link, and
+  scaffolds its `.specs/` record.
 - **Anytime utilities:** `/flow:status` (the compass — where am I, what's next),
   `/flow:context` (add context the ticket and code don't carry), `/flow:review` (one
   fresh review of a change on spec, proof and standards: local work, a branch, a pull
@@ -56,7 +58,7 @@ State never lives only in the model's context. Each ticket gets a folder in the
 ```
 .specs/
   CONVENTIONS.md          # the shared contract (kept current until edited)
-  PROJECT.md              # the project profile: proof commands, commit policy, PR format
+  PROJECT.md              # the project profile: tracker, proof commands, commit policy, PR format
   <ticket-id>/
     state.md              # phase, steps, gate state, navigation log
     understanding.md      # problem + acceptance criteria (+ design notes)
@@ -67,7 +69,7 @@ State never lives only in the model's context. Each ticket gets a folder in the
     steps/NN-*.md         # one spec per step, with proof + evidence
     verification.md       # whole-ticket check against the acceptance criteria
     evidence/             # full proof logs, written by the proof runner
-    assets/               # Figma exports, screenshots
+    assets/               # design exports, screenshots
 ```
 
 It survives context compaction and lets any skill resume from disk; a new or cleared
@@ -88,11 +90,11 @@ claude plugin marketplace add gesielrosa/ffloww
 claude plugin install flow@ffloww --scope project
 ```
 
-**MCP servers.** The plugin starts the `azure-devops` and `figma` MCP servers. Set
-`AZURE_DEVOPS_ORG` to your Azure DevOps organization (there is no default; the `env`
-block of `~/.claude/settings.json` reaches every session) and authenticate Figma from
-`/mcp`; credentials stay in your environment and accounts. Requires Node.js on the
-`PATH`. See [Install & configure](docs/install.md).
+**Your tools.** The plugin connects nothing by itself. It reads tickets, designs and pull
+requests with whatever your session already reaches — an MCP server, a plugin, a command
+line you are signed in to — in GitHub, GitLab, Jira, Linear, Azure DevOps, Figma or
+anything else; with none of them, you paste the ticket. It only reads there. Requires
+Node.js on the `PATH`. See [Install & configure](docs/install.md#connect-your-tools).
 
 ## Documentation
 
@@ -100,7 +102,7 @@ block of `~/.claude/settings.json` reaches every session) and authenticate Figma
 - [The flow, phase by phase](docs/the-flow.md) — what each phase does and why.
 - [Specs & state](docs/specs-and-state.md) — `.specs/`, `state.md`, gates, navigation.
 - [The context channel](docs/context-channel.md) — `context.md` and `/flow:context`.
-- [Install & configure](docs/install.md) — plugin install, team setup, MCP servers.
+- [Install & configure](docs/install.md) — plugin install, team setup, connecting your tools.
 - [Skills reference](docs/skills-reference.md) — every `/flow:*` skill in detail.
 
 ## License

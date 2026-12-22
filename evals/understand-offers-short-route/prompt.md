@@ -6,7 +6,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 
 /flow:understand TINY-1
 
-The azure-devops MCP isn't connected here, so here is the work item:
+No tracker is connected here, so here is the ticket:
 
 TINY-1 — Capitalize the usage line (Task)
 URL: https://dev.azure.com/acme-finance/invoice-tool/_workitems/edit/11

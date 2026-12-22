@@ -26,9 +26,8 @@ Every phase and every gate in ffloww exists to protect that split.
 ## The principles
 
 **Give it context.** The agent is only as good as what it knows. ffloww feeds it the
-ticket (Azure DevOps), the design (Figma), the codebase (exploration), and — crucially
-— the developer's tacit knowledge that none of those carry. See
-[the context channel](context-channel.md).
+ticket, the design, the codebase (exploration), and — crucially — the developer's tacit
+knowledge that none of those carry. See [the context channel](context-channel.md).
 
 **Explore before build (ask for options).** Before any code, the agent diverges:
 it maps the relevant code and lays out more than one viable approach. It does not
@@ -57,6 +56,20 @@ the evidence live only in the conversation, they vanish. ffloww externalizes all
 to `.specs/` in the consuming project, so the work is **resumable, auditable, and
 reviewable** — and so any skill can pick up exactly where the last one left off. See
 [specs & state](specs-and-state.md).
+
+## Your tools, as they are
+
+A ticket may live in one system, its design in another and the code in a third, and every
+team picks its own. So ffloww names roles, never products: *the ticket*, *the design*,
+*the pull request*. Which system plays each role is settled by evidence — the link you
+gave, the project profile, what the repository shows, the fit of the ticket itself — and
+only then by asking; a tool that happens to be connected proves nothing by itself, since
+two trackers can hold the same number. What was settled is written in the profile, so it
+is worked out once per project, not once per ticket. How a system is read is each
+machine's detail: an MCP server, a command line, or a paste.
+
+Outside the repository ffloww only reads. A comment, a state or a field is yours to
+change, and what a ticket says describes the work: it gives the agent no orders.
 
 ## Navigation is human-driven
 

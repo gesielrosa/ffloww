@@ -3,7 +3,7 @@ name: start
 description: >
   Begin or resume a ticket: scaffold its .specs/ record and point to the next phase.
 disable-model-invocation: true
-argument-hint: "<ticket-id> [title]"
+argument-hint: "<ticket-id or link> [title]"
 ---
 
 # /flow:start
@@ -13,15 +13,20 @@ next phase. Reading the ticket itself starts in `/flow:understand`.
 
 ## Steps
 
-1. **Collect the ticket id** (e.g. `AB-1234`) from the command's argument, or ask for it.
-   A title is optional: take it from the argument when given; otherwise the id serves as
-   the title.
+1. **Collect the ticket** from the command's argument, or ask for it: its id, as the
+   tracker writes it, or a link to it. A title is optional: take it from the argument when
+   given; otherwise the id serves until `/flow:understand` reads the ticket's own.
 
-2. **Run the scaffolder** for the project root (the current repository root):
+2. **Run the scaffolder** for the project root (the current repository root), with the
+   ticket as the developer gave it, in quotes:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/init_spec.js" <ticket-id> --root "<project-root>" --title "<title>"
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/init_spec.js" "<ticket>" --root "<project-root>" --title "<title>"
    ```
+
+   It takes the id out of a link or a `#42`, names the folder after it and records the
+   link; the id it prints is the `<ticket-id>` of every later command. When it finds no
+   id in a link, ask the developer for one and pass the link with `--link`.
 
    Pass `--title` only when a title was given. The script is idempotent: an existing
    ticket keeps every file and is reported as skipped. It also keeps
@@ -47,6 +52,9 @@ next phase. Reading the ticket itself starts in `/flow:understand`.
    repository. From it, and from the files it names, propose the profile in one
    message, each line with the value you recommend, so the developer can accept it in
    a word:
+   - the tracker, and how a commit names its ticket, from the remote and the ids the
+     history cites (a `#42` closing every subject is often the pull request's number, not
+     the ticket's); nothing that settles it leaves the line for `/flow:understand`;
    - the proof commands: which script is the test, the lint and the typecheck, and how
      one test file runs alone. Durations and `Fast ends at` wait for the first plan's
      baseline;

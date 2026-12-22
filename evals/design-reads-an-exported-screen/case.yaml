@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: design-reads-an-exported-screen
+description: When the design is one exported image, from a tool the session does not reach, /flow:design has flow:design-reader read it as it would any design, records what it requires, and asks for no other tool.
+tags: [heavy, design, sources]
+context:
+  scaffold_script: scaffold.sh

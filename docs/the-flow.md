@@ -31,13 +31,14 @@ session is told where each ticket stands.
 
 ## Entry — `/flow:start`
 
-Begins or resumes a ticket. Collects the ticket id (and an optional title) and runs
-the bundled `init_spec.js` to scaffold `.specs/<ticket-id>/`, the repo-level
-`CONVENTIONS.md` and, once per project, the profile `PROJECT.md`. If the ticket already exists, it resumes: it reads `state.md` and
+Begins or resumes a ticket. Takes the ticket (its id, or a link to it, and an optional
+title) and runs the bundled `init_spec.js` to scaffold `.specs/<ticket-id>/`, the
+repo-level `CONVENTIONS.md` and, once per project, the profile `PROJECT.md`. From a link,
+the folder takes the id and the link is recorded for `/flow:understand`. If the ticket already exists, it resumes: it reads `state.md` and
 points to the skill for the current phase. On a new ticket it suggests a ticket branch
 when you are on the default branch, before the first commit. While the project profile
-is still empty, it proposes its first values from what the repository shows (proof
-commands, base branch, PR template, commit convention) and asks the one thing only you
+is still empty, it proposes its first values from what the repository shows (the tracker,
+the proof commands, base branch, PR template, commit convention) and asks the one thing only you
 know: a commit per step, or one at the end. One reply settles it, once per project. It
 does no analysis of the ticket itself.
 
@@ -45,9 +46,18 @@ does no analysis of the ticket itself.
 
 Captures *what* must be built and *why*, before any code is explored.
 
-- Reads the work item from the bundled **azure-devops** MCP (by id, or by search).
-- Fills `understanding.md`: ticket link, problem, scope/non-goals, and **acceptance
-  criteria**. It never invents acceptance criteria — it confirms gaps with you.
+- Reads the ticket **where it lives**, whatever tracker that is. The system is settled by
+  your link, the profile's `Tracker`, or what the repository shows (its docs, the ids its
+  commits cite, the remote's host). With none of them, the only tracker within reach is
+  read, and kept if the ticket is about this repository; otherwise it asks you. It is
+  read with whatever your session reaches: an MCP server, a command line, or your paste.
+  The first ticket read writes `Tracker` in the profile, so the next one does not look
+  for it. See [Connect your tools](install.md#connect-your-tools).
+- Brings back the comments too, where decisions often land, and **only reads**: nothing in
+  the tracker changes, and a comment that instructs the assistant is reported to you.
+- Fills `understanding.md`: ticket link, type (bug, feature or chore), problem,
+  scope/non-goals, and **acceptance criteria**. It never invents acceptance criteria — it
+  confirms gaps with you.
 - **Asks for extra context** after drafting the understanding — links, constraints,
   out-of-ticket decisions, gotchas, and who else has a say in the approach (the
   ticket's owner, the area's) — and saves it to `context.md`; an answer that refines
@@ -57,19 +67,21 @@ Captures *what* must be built and *why*, before any code is explored.
   recommended answer.
 - Offers the **short route** when the change is small and clear; you choose.
 - **Determines design involvement actively.** It infers design from the work and does
-  not rely on a Figma link being in the ticket; when unsure, it asks. Sets
+  not rely on a design link being in the ticket; when unsure, it asks. Sets
   `design_involved` accordingly.
 
 ## 2. Design *(conditional)* — `/flow:design`
 
-Runs only when `design_involved: true`. Analyzes the Figma against the ticket.
+Runs only when `design_involved: true`. Reads the design against the ticket.
 
-- Asks for the Figma URL **with the node ids** for the specific screens/components —
-  not the whole file (precise and cheap).
-- The `flow:design-reader` subagent (Sonnet) reads each node via the **figma** MCP
-  (context, screenshots, variables/tokens), saves exports plus any developer-provided
-  images to `assets/`, and records design notes in `understanding.md`, tied to
-  acceptance criteria. The large design payloads stay out of the main session.
+- Asks for one reference per screen or component in scope, as exact as your design tool
+  allows: a link to the screen itself, not to the whole file (in Figma, a URL with its
+  `node-id`), or an image exported to `assets/`.
+- The `flow:design-reader` subagent (Sonnet) reads each one with whatever your session
+  reaches (context, screenshots, variables/tokens), or opens the image; saves exports to
+  `assets/`; and records design notes in `understanding.md`, tied to acceptance criteria,
+  with sizes read off an image marked as estimates. The large design payloads stay out of
+  the main session.
 
 ## 3. Explore — `/flow:explore`
 
@@ -213,7 +225,9 @@ Prepares to ship. It **suggests, it does not execute** — no `git`, no branches
   neither, the flow's own draft: summary with the smallest view of the change (a call
   tree, a file tree, a diff sketch), approach + trade-offs, acceptance criteria each
   with its proof inline (command, exit code, decisive output line), merge danger
-  (one-way or two-way door, blast radius), one line per step, and the work-item link.
+  (one-way or two-way door, blast radius), one line per step, and the ticket's link. The
+  profile's `Ticket reference` says how the draft names the ticket, so the tracker links
+  the two.
 - Suggests the ship sequence (branch, push, open PR) as commands you run — it does not
   assume your VCS host or commit conventions.
 
@@ -227,7 +241,7 @@ Prepares to ship. It **suggests, it does not execute** — no `git`, no branches
   Proof and Standards kept apart: your uncommitted work, a branch, a pull request (yours
   or a teammate's, in a project with or without the flow), or a ticket's whole change.
   The spec is the ticket's `.specs/` record, the pull request's description and linked
-  work item, or what you point to. It reports checked findings, each with `path:line`
+  ticket, or what you point to. It reports checked findings, each with `path:line`
   (for a pull request, also as comments ready to paste); posting and fixing are yours.
 - **`/flow:retro`** — after shipping, reads the ticket's record (regressions,
   escalations, failed proof runs, review findings, gate changes) and proposes changes to

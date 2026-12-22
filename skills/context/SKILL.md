@@ -18,7 +18,7 @@ is.
 1. **Find the ticket**: the one named; otherwise the only ticket folder under `.specs/`,
    or list them and ask which.
 
-2. **Collect the context** the developer offered, or ask for it: links (Slack, docs,
+2. **Collect the context** the developer offered, or ask for it: links (chat threads, docs,
    related PRs or incidents, dashboards), hard constraints, out-of-ticket decisions,
    gotchas, related work.
 

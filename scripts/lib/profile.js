@@ -2,29 +2,43 @@
 
 /**
  * The project profile, .specs/PROJECT.md: what the flow has learned about a project that
- * every ticket needs and none should learn twice (how proofs run there, how work is
- * committed, how it ships). The developer and the phases write it as prose; the scripts
- * read only its settings, the lines written as "- Name: value".
+ * every ticket needs and none should learn twice (where its tickets live, how proofs run
+ * there, how work is committed, how it ships). The developer and the phases write it as
+ * prose; the scripts read only its settings, the lines written as "- Name: value".
  *
  * The file is the project's: it is written once, from the template below, and never
- * replaced. A setting that is empty or missing falls back to the flow's default.
+ * replaced once it holds anything. Each template that shipped is kept in
+ * scripts/history/profile/, so an empty one from an earlier version is still recognized
+ * as empty. A setting that is empty or missing falls back to the flow's default.
  *
  * While nobody has filled it, `hints` reads the repository for what its first values
- * can be proposed from (the default branch, a pull-request template, the manifests and
- * their scripts, the CI files, recent commit subjects). It only lists what is there:
- * which script is the test, and what the developer prefers, is not its call.
+ * can be proposed from (the remote and the ticket ids the history cites, the default
+ * branch, a pull-request template, the manifests and their scripts, the CI files, recent
+ * commit subjects). It only lists what is there: which script is the test, where the
+ * tickets live, and what the developer prefers, is not its call.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { digest, shipped } = require('./history');
 
 const PROFILE_TEMPLATE = `# Project profile
 
-> What the flow has learned about this project and every ticket needs: how proofs run
-> here, how work is committed and how it ships. \`/flow:plan\` reads it and adds what its
-> baseline shows, \`/flow:retro\` proposes changes to it, and you edit it freely. The
-> lines written as "- Name: value" are settings the flow's scripts read.
+> What the flow has learned about this project and every ticket needs: where its tickets
+> live, how proofs run here, how work is committed and how it ships. \`/flow:understand\`
+> adds the tracker and \`/flow:plan\` what its baseline shows, \`/flow:retro\` proposes
+> changes to it, and you edit it freely. The lines written as "- Name: value" are the
+> settings the flow reads.
+
+## Tickets and designs
+
+<!-- The systems they live in, whatever each developer reads them with. The flow writes the
+     tracker after the first ticket it reads, and the design tool after the first design. -->
+
+- Tracker: <!-- the system and its project, e.g. "Azure DevOps, dev.azure.com/acme/Invoices" or "this repository's GitHub issues" -->
+- Ticket reference: <!-- how a commit or a PR names its ticket so the tracker links it, e.g. "AB#1234", "Fixes #42" or "PAY-42" -->
+- Designs: <!-- the design tool and its file or project, when there is one, e.g. "Figma, the Checkout file" -->
 
 ## Proof commands
 
@@ -52,6 +66,8 @@ const PROFILE_TEMPLATE = `# Project profile
 `;
 
 const POLICIES = ['per-step', 'at-end'];
+// The settings a phase writes on its own, once it has read the first ticket or design.
+const LEARNED = ['Tracker', 'Designs'];
 
 /** The value of a "- <Name>: <value>" line, its comments left out; '' when unset or absent. */
 function setting(text, name) {
@@ -82,15 +98,41 @@ function readProfile(root) {
     };
 }
 
-/** True while the profile is the template as written: nobody has filled it yet. */
-function untouched(root) {
+/** The profile's text with LF line ends, or null when the project has none. */
+function profileText(root) {
     const file = profilePath(root);
-    return fs.existsSync(file) && fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') === PROFILE_TEMPLATE;
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : null;
+}
+
+/** Which empty template the profile is, as written: 'current', 'earlier' (a previous version's), or null. */
+function emptyTemplate(root) {
+    const text = profileText(root);
+    if (text === null) return null;
+    if (text === PROFILE_TEMPLATE) return 'current';
+    return shipped('profile', digest(text)) ? 'earlier' : null;
+}
+
+/** True when a phase has written where the tickets or the designs live. */
+function learned(root) {
+    const text = profileText(root);
+    return text !== null && LEARNED.some((name) => setting(text, name) !== '');
+}
+
+/** True while nobody has filled the profile: an empty template, what the phases learned on their own aside. */
+function untouched(root) {
+    if (emptyTemplate(root)) return true;
+    const text = profileText(root);
+    if (text === null) return false;
+    const reset = LEARNED.reduce((all, name) => {
+        const line = new RegExp(`^- ${name}:.*$`, 'm');
+        return all.replace(line, () => PROFILE_TEMPLATE.match(line)[0]);
+    }, text);
+    return reset === PROFILE_TEMPLATE;
 }
 
 /** git's trimmed output in a folder, or null when it fails. */
 function git(root, args) {
-    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     return result.status === 0 ? String(result.stdout).trim() : null;
 }
 
@@ -109,6 +151,37 @@ function baseHint(root) {
     if (head) return `${head} (the remote's default branch)`;
     const guess = ['origin/main', 'origin/master'].find((ref) => git(root, ['rev-parse', '--verify', '-q', `${ref}^{commit}`]) !== null);
     return guess ? `${guess} (the remote has it; its default branch is not recorded here)` : null;
+}
+
+/** Where the code is hosted: the origin's host and path. Credentials in its URL are left out; a local path is no host. */
+function remoteHint(root) {
+    const url = git(root, ['remote', 'get-url', 'origin']) || '';
+    const at = url.includes('://')
+        ? url.match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/]*@)?([^/:@]+)(?::\d+)?\/+(.+)$/i)
+        : url.match(/^(?:[^/\s]*@)?([\w.-]{2,}):\/*(.+)$/);
+    const where = at ? `${at[1]}/${at[2].replace(/\/+$/, '').replace(/\.git$/, '')}` : '';
+    // An @ left over means a URL whose credentials could not be told apart: say nothing.
+    return where && !where.includes('@') ? where : null;
+}
+
+const MAX_HISTORY = 200;
+const MAX_SHAPES = 3;
+// A key (PAY-42), a prefixed number (AB#42) or a bare one (#42), standing on its own.
+const CITED = /(?<![\w/&#-])(?:([A-Z][A-Z0-9_]*[-#])|#)(\d+)\b/g;
+// Standards and formats that read like a key.
+const NOT_A_KEY = /^(?:UTF|ISO|SHA|MD|RFC|CVE|CWE|ES|HTTP|TLS|WCAG|IEEE|ECMA)-$/;
+
+/** The ticket ids recent commits cite, one example per shape, the most cited first. */
+function ticketIdHints(root) {
+    const commits = (git(root, ['log', '--no-merges', `-${MAX_HISTORY}`, '--format=%s%n%b%x00']) || '').split('\0').filter((text) => text.trim());
+    const shapes = new Map();
+    for (const text of commits) {
+        const inCommit = new Map();
+        for (const [example, prefix = '#'] of text.matchAll(CITED)) if (!NOT_A_KEY.test(prefix) && !inCommit.has(prefix)) inCommit.set(prefix, example);
+        for (const [prefix, example] of inCommit) shapes.set(prefix, { example: shapes.has(prefix) ? shapes.get(prefix).example : example, count: (shapes.get(prefix)?.count || 0) + 1 });
+    }
+    const cited = [...shapes.values()].sort((a, b) => b.count - a.count).slice(0, MAX_SHAPES);
+    return cited.map(({ example, count }, i) => `${example} (${count}${i === 0 ? ` of the last ${commits.length} commit${commits.length === 1 ? '' : 's'}` : ''})`);
 }
 
 /** Pull-request and merge-request templates, where hosts look for them. */
@@ -174,6 +247,8 @@ function hints(root) {
         const list = [].concat(values || []).filter(Boolean);
         if (list.length) lines.push(`   ${`${label}:`.padEnd(15)}${list.join(' · ')}`);
     };
+    add('Remote', remoteHint(root));
+    add('Ticket ids', ticketIdHints(root));
     add('Base branch', baseHint(root));
     add('PR template', templateHints(root));
     add('Manifests', manifestHints(root));
@@ -184,4 +259,4 @@ function hints(root) {
     return lines;
 }
 
-module.exports = { PROFILE_TEMPLATE, setting, profilePath, readProfile, untouched, hints };
+module.exports = { PROFILE_TEMPLATE, setting, profilePath, readProfile, emptyTemplate, learned, untouched, remoteHint, hints };

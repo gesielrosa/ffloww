@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT } = require('./helpers');
+const { ROOT, project } = require('./helpers');
 
 const skills = fs.readdirSync(path.join(ROOT, 'skills')).filter((name) => fs.existsSync(path.join(ROOT, 'skills', name, 'SKILL.md')));
 const agents = fs.readdirSync(path.join(ROOT, 'agents')).map((name) => name.replace(/\.md$/, ''));
@@ -38,4 +38,28 @@ test('every flow:<agent> a skill dispatches exists', () => {
         const named = new Set([...read('skills', name, 'SKILL.md').matchAll(/`flow:([a-z-]+)`/g)].map((m) => m[1]));
         for (const agent of named) assert.ok(agents.includes(agent), `skills/${name} names flow:${agent}, which has no agent`);
     }
+});
+
+// Trackers, design tools, code hosts and chats a team may use. An instruction that names
+// one sends every other team to it; the contract's "Outside the repository" says how the
+// system is settled instead. Examples of values belong in the profile's comments and docs.
+const PRODUCTS = /\b(azure|devops|ADO|jira|atlassian|confluence|github|gitlab|bitbucket|Linear|youtrack|asana|trello|clickup|figma|penpot|zeplin|slack|notion)\b|work[ -]items?\b|\bmcp__|\bwit_/gi;
+const HOST_FOLDERS = /\.(?:github|gitlab|azuredevops)\//g; // where a pull-request template lives: a path, not a choice
+
+test('no instruction names a product: skills, agents, the contract and a ticket\'s templates', () => {
+    const texts = {};
+    for (const name of skills) for (const file of fs.readdirSync(path.join(ROOT, 'skills', name)).filter((f) => f.endsWith('.md'))) texts[`skills/${name}/${file}`] = read('skills', name, file);
+    for (const name of agents) texts[`agents/${name}.md`] = read('agents', `${name}.md`);
+    const { root, dir } = project();
+    texts['.specs/CONVENTIONS.md'] = fs.readFileSync(path.join(root, '.specs', 'CONVENTIONS.md'), 'utf8');
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) texts[`.specs/<ticket-id>/${file}`] = fs.readFileSync(path.join(dir, file), 'utf8');
+    for (const [file, text] of Object.entries(texts)) {
+        const named = text.replace(HOST_FOLDERS, '').match(PRODUCTS)?.filter((word) => word !== 'linear') || [];
+        assert.deepEqual(named, [], `${file} names ${[...new Set(named)].join(', ')}`);
+    }
+});
+
+test('the plugin starts no server of its own: each developer connects the tools their team uses', () => {
+    assert.equal(fs.existsSync(path.join(ROOT, '.mcp.json')), false);
+    assert.equal('mcpServers' in JSON.parse(read('.claude-plugin', 'plugin.json')), false);
 });

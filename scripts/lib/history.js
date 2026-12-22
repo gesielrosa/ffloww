@@ -2,10 +2,10 @@
 
 /**
  * The texts the flow has written into projects over its versions: every CONVENTIONS.md
- * body and every step template, kept under scripts/history/<kind>/ and named by the
- * digest of their text. A file an earlier version wrote is recognized by it: unedited,
- * it is replaced by the current text; edited, the text it started from is the base for
- * a merge. The current texts are kept there too (tests/upgrade.test.js checks), so a
+ * body, step template and empty project profile, kept under scripts/history/<kind>/ and
+ * named by the digest of their text. A file an earlier version wrote is recognized by it:
+ * unedited, it is replaced by the current text; edited, the text it started from is the
+ * base for a merge. The current texts are kept there too (tests/upgrade.test.js checks), so a
  * template change always leaves its predecessor behind.
  */
 

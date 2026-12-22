@@ -31,8 +31,8 @@ judgment of "is this proven?" stay with the developer.
 
 | Phase | Command | What it does |
 |---|---|---|
-| Understand | `/flow:understand` | Read the ticket; capture problem + acceptance criteria |
-| Design *(if any)* | `/flow:design` | Analyze the Figma against the ticket; save to `assets/` |
+| Understand | `/flow:understand` | Read the ticket where it lives; capture problem + acceptance criteria |
+| Design *(if any)* | `/flow:design` | Read the design against the ticket; save to `assets/` |
 | Explore | `/flow:explore` | Map the code; surface options (diverge) |
 | Plan | `/flow:plan` | Decide the approach (ADR); break into small steps |
 | Execute | `/flow:execute` | Build one step; prove it; human gate; draft a commit |
@@ -41,7 +41,8 @@ judgment of "is this proven?" stay with the developer.
 
 ## The utility commands (anytime)
 
-- `/flow:start` — begin or resume a ticket; scaffolds its `.specs/` record.
+- `/flow:start` — begin or resume a ticket, from its id or its link; scaffolds its
+  `.specs/` record.
 - `/flow:status` — the compass: where a ticket stands and the next command (read-only).
 - `/flow:context` — add context the ticket and code don't carry (links, constraints,
   gotchas).
@@ -88,16 +89,26 @@ phase can resume. Per ticket: `state.md` (phase, steps, navigation log),
 `steps/NN-*.md`, `verification.md`, `evidence/` (full proof logs), and `assets/`. The
 shared contract is `.specs/CONVENTIONS.md`, which `/flow:start` keeps current until you
 edit it; `/flow:upgrade` carries your edits into a newer contract. `.specs/PROJECT.md`
-is the project profile, yours to edit: the proof commands with their flags and
-durations, where a fast proof ends, the commit policy, the PR format. While it is
-empty, `/flow:start` proposes its first values from what the repository shows, for you
-to confirm in one reply. `/flow:plan` reads it and adds what it measures, so the next
-ticket does not learn it again. `state.md`
-changes only through the flow's state script (`state.js`), which checks every phase and
-step move and writes the navigation log.
+is the project profile, yours to edit: where the tickets live, the proof commands with
+their flags and durations, where a fast proof ends, the commit policy, the PR format.
+While it is empty, `/flow:start` proposes its first values from what the repository
+shows, for you to confirm in one reply. `/flow:understand` adds the tracker once it has
+read a ticket there, and `/flow:plan` what it measures, so the next ticket does not learn
+it again. `state.md` changes only through the flow's state script (`state.js`), which
+checks every phase and step move and writes the navigation log.
 
 ## Common questions
 
+- **Does it work with my tracker, my design tool, my code host?** Yes: the flow names
+  none. Connect your tools to Claude Code as you use them (an MCP server, a plugin, a
+  command line you are signed in to), or paste the ticket and export the screens.
+  `/flow:understand` settles where the ticket lives from your link, the profile's
+  `Tracker` or what the repository shows; with none of them, from the only tracker within
+  reach, if the ticket there is about this repository; and it asks otherwise. It writes
+  the answer in the profile, so the next ticket does not look for it. The tickets may
+  live in one system and the code in another.
+- **Does the flow change my tickets?** No. It only reads outside the repository: a
+  comment, a state or a field is yours to change, and it can draft the text for you.
 - **Do I have to use every phase?** No. Design is conditional, and a small, clear change
   can take the short route (understand → plan → execute → ship): `/flow:understand`
   offers it and you choose. You can also skip, repeat, or regress.
@@ -157,7 +168,7 @@ step move and writes the navigation log.
   or `inline`. A delegated step is built by an executor subagent — `flow:step-executor`
   on Sonnet, or `flow:step-executor-light` on Haiku for mechanical steps; the main
   session keeps the conversation, the gate, and `state.md`. You can change any step.
-  Reading the Figma (`flow:design-reader`) and mapping the code (`flow:code-mapper`)
+  Reading the design (`flow:design-reader`) and mapping the code (`flow:code-mapper`)
   also run in subagents, so their bulk stays out of your session.
 - **Who reviews the code?** Before each gate, `flow:diff-reviewer` (Sonnet, read-only)
   reads the step's change in a fresh context, so the author never reviews itself. It

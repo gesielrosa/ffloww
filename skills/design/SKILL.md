@@ -1,41 +1,46 @@
 ---
 name: design
 description: >
-  Read the Figma nodes in scope and record what the design requires, tied to the acceptance criteria.
+  Read the screens in scope from the design and record what they require, tied to the acceptance criteria.
 disable-model-invocation: true
 argument-hint: "<ticket-id>"
 ---
 
 # /flow:design
 
-The conditional design phase: analyze the Figma design against the ticket and capture
-what must be built visually, before exploring the code. It runs when `design_involved`
-is `true`, and writes only `assets/` and the Design section of `understanding.md`.
+The conditional design phase: read the design against the ticket and capture what must be
+built visually, before exploring the code. It runs when `design_involved` is `true`, and
+writes only `assets/`, the Design section of `understanding.md`, and the profile's
+`Designs` while it is empty.
 
 ## Before you start
 
-Read `.specs/CONVENTIONS.md`, then the ticket's `state.md`, `context.md`, and
-`understanding.md`. While design involvement is still unknown, the next command is
-`/flow:understand <ticket-id>`: say so and stop.
+Read `.specs/CONVENTIONS.md` and `.specs/PROJECT.md` (the project profile), then the
+ticket's `state.md`, `context.md`, and `understanding.md`. While design involvement is
+still unknown, the next command is `/flow:understand <ticket-id>`: say so and stop.
 
 ## Steps
 
-1. **Get the design reference.** Ask the developer for the Figma URL **with the node
-   ids** of the screens or components in scope (a node URL ends in `node-id=...`); the
-   exact nodes keep the read precise and cheap. Have any reference images dropped into
-   `.specs/<ticket-id>/assets/`.
+1. **Get the design references**: one per screen or component in scope, each as exact as
+   the design tool allows, since exact references keep the read precise and cheap: a link
+   to the screen itself rather than to the whole file, or an image exported to
+   `.specs/<ticket-id>/assets/`. Take the ones already under Design in
+   `understanding.md`, and ask the developer for what is missing.
 
-2. **Read the design in a subagent.** Call the Agent tool with subagent_type
-   `flow:design-reader`, passing the ticket id, the project root, the Figma node URLs,
-   and the paths of the developer's images in `assets/`. It reads node by node, saves
-   screenshots and exports to `assets/`, and writes the **Design** section of
-   `understanding.md`; the large design payloads stay in its context. A question it stops
-   with (a node it cannot read, a conflict with the ticket, a missing screen or state)
-   goes to the developer, and their answer goes back to the agent.
+2. **Read the design in a subagent**, whatever the references are, one exported image
+   included. Call the Agent tool with subagent_type `flow:design-reader`, passing the
+   ticket id, the project root, the links, and the paths of the images in `assets/`. It
+   reads them one by one, saves screenshots and exports to `assets/`, and writes the
+   **Design** section of `understanding.md`; the large design payloads stay in its
+   context. A question it stops with (a reference it cannot read, a conflict with the
+   ticket, a missing screen or state) goes to the developer, and their answer goes back to
+   the agent.
 
 3. **Check the notes against the design.** Read the Design section and open the saved
    screenshots you need to discuss it with the developer. A note a screenshot
-   contradicts goes back to the same agent, which keeps its context.
+   contradicts goes back to the same agent, which keeps its context. A profile that names
+   no `Designs` gets it with Edit, under **Tickets and designs**: the design tool, and its
+   file or project.
 
 4. **Update state** through the state script, from the project root:
 

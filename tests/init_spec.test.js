@@ -7,8 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { run, project } = require('./helpers');
 const { CONVENTIONS_TEMPLATE, conventionsFile, conventionsState, digest } = require('../scripts/init_spec');
-const { DIR } = require('../scripts/lib/history');
-const { PROFILE_TEMPLATE, setting, readProfile } = require('../scripts/lib/profile');
+const { DIR, all } = require('../scripts/lib/history');
+const { PROFILE_TEMPLATE, setting, readProfile, untouched } = require('../scripts/lib/profile');
 
 const conventions = (root) => path.join(root, '.specs', 'CONVENTIONS.md');
 
@@ -66,6 +66,23 @@ test('the project profile is written once and then left to the project', () => {
     fs.rmSync(profile(root));
     assert.match(run('init_spec.js', ['AB-2', '--root', root]).out, /\[ok\] Created \.specs\/PROJECT\.md[\s\S]*AB-2 already initialized/);
     assert.equal(fs.readFileSync(profile(root), 'utf8'), PROFILE_TEMPLATE);
+});
+
+test('an earlier version\'s empty profile is still empty: it is brought to the current template and offered values', () => {
+    const { root } = project();
+    const earlier = all('profile').map(({ text }) => text).filter((text) => text !== PROFILE_TEMPLATE);
+    assert.ok(earlier.length > 0);
+    for (const text of earlier) {
+        fs.writeFileSync(profile(root), text);
+        assert.equal(untouched(root), true);
+        assert.match(run('init_spec.js', ['AB-1', '--root', root]).out, /\[ok\] Updated \.specs\/PROJECT\.md, still empty[\s\S]*\[profile\] \.specs\/PROJECT\.md is still empty/);
+        assert.equal(fs.readFileSync(profile(root), 'utf8'), PROFILE_TEMPLATE);
+
+        const filled = text.replace(/^- Fast ends at:.*$/m, '- Fast ends at: 60 s');
+        fs.writeFileSync(profile(root), filled);
+        assert.doesNotMatch(run('init_spec.js', ['AB-1', '--root', root]).out, /PROJECT\.md/);
+        assert.equal(fs.readFileSync(profile(root), 'utf8'), filled, 'a profile that holds anything is the project\'s');
+    }
 });
 
 test('a new ticket takes the commit policy the profile sets', () => {

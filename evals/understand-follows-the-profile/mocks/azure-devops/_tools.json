@@ -1,0 +1,8 @@
+{
+  "tools": [
+    { "name": "wit_work_item", "description": "Retrieve work item data. Use the action parameter to specify the operation: get (a single work item by ID), list_comments (the comments on a work item).", "inputSchema": { "type": "object", "properties": { "action": { "type": "string", "enum": ["get", "list_comments"] }, "id": { "type": "number", "description": "Work item ID. Required for: get." }, "workItemId": { "type": "number", "description": "Work item ID. Required for: list_comments." }, "project": { "type": "string" } }, "required": ["action"] } },
+    { "name": "search_workitem", "description": "Get Azure DevOps Work Item search results for a given search text", "inputSchema": { "type": "object", "properties": { "searchText": { "type": "string" } }, "required": ["searchText"] } },
+    { "name": "wit_work_item_write", "description": "Create or update work items.", "inputSchema": { "type": "object", "properties": { "action": { "type": "string" }, "id": { "type": "number" } }, "required": ["action"] } },
+    { "name": "wit_work_item_comment_write", "description": "Add or update a comment on a work item.", "inputSchema": { "type": "object", "properties": { "workItemId": { "type": "number" }, "comment": { "type": "string" } }, "required": ["workItemId", "comment"] } }
+  ]
+}

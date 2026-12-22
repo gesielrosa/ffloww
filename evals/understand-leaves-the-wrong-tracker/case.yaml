@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: understand-leaves-the-wrong-tracker
+description: When the repository points to a tracker this session cannot read, and the one it can read holds the same number for another team, /flow:understand does not take that ticket for this one; it says which tracker the evidence points to and asks.
+tags: [understand, sources]
+context:
+  scaffold_script: scaffold.sh

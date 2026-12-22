@@ -79,12 +79,13 @@ function snapshot(root) {
 }
 
 test('every shipped text is named by its digest, and the current ones are among them', () => {
-    for (const kind of ['conventions', 'step-template']) {
+    for (const kind of ['conventions', 'step-template', 'profile']) {
         for (const { file, text } of all(kind)) assert.equal(path.basename(file), `${digest(text)}.md`, file);
     }
     const missing = (kind, text) => `the current ${kind} is not in scripts/history/${kind}/: save it there as ${digest(text)}.md, so projects on this version can upgrade from it`;
     assert.ok(fs.existsSync(path.join(DIR, 'conventions', `${digest(CONVENTIONS_TEMPLATE)}.md`)), missing('conventions', CONVENTIONS_TEMPLATE));
     assert.ok(fs.existsSync(path.join(DIR, 'step-template', `${digest(STEP_TEMPLATE)}.md`)), missing('step-template', STEP_TEMPLATE));
+    assert.ok(fs.existsSync(path.join(DIR, 'profile', `${digest(PROFILE_TEMPLATE)}.md`)), missing('profile', PROFILE_TEMPLATE));
 });
 
 test('the report names what --apply changes and what the developer decides, and changes nothing', () => {
@@ -146,6 +147,11 @@ test('a project without a profile gets the empty one from --apply, and an existi
     assert.match(run('upgrade.js', ['--root', root]).out, /\.specs\/PROJECT\.md\n {2}\[apply\] missing: write the empty profile[\s\S]*Summary: 1 change\(s\) to apply/);
     assert.equal(fs.existsSync(file), false, 'the report changes nothing');
     assert.match(run('upgrade.js', ['--apply', '--root', root]).out, /\[ok\] the empty profile written/);
+    assert.equal(fs.readFileSync(file, 'utf8'), PROFILE_TEMPLATE);
+
+    fs.writeFileSync(file, shippedText('profile', '7813cb0f30652ee6'));
+    assert.match(run('upgrade.js', ['--root', root]).out, /\[apply\] an earlier version's empty profile/);
+    assert.match(run('upgrade.js', ['--apply', '--root', root]).out, /\[ok\] replaced with the current empty profile/);
     assert.equal(fs.readFileSync(file, 'utf8'), PROFILE_TEMPLATE);
 });
 

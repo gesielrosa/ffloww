@@ -52,6 +52,7 @@ const { headings, runHeading } = require('./lib/markdown');
 const { redact } = require('./lib/redact');
 const { snapshot, head } = require('./lib/snapshot');
 const { pickShell, execute } = require('./lib/shell');
+const { ticketId } = require('./lib/ticket');
 
 const DEFAULT_TAIL = 40;
 
@@ -377,11 +378,15 @@ async function main() {
         usage();
         process.exit(1);
     }
-    for (const value of [args.ticket, args.target]) {
-        if (value.includes('/') || value.includes('\\')) {
-            console.log('[error] ticket and step ids must not contain path separators.');
-            process.exit(1);
-        }
+    if (/[\\/]/.test(args.target)) {
+        console.log('[error] step id must not contain path separators.');
+        process.exit(1);
+    }
+    try {
+        args.ticket = ticketId(args.ticket, args.root);
+    } catch (err) {
+        console.log(`[error] ${err.message}`);
+        process.exit(1);
     }
     if (!Number.isInteger(args.tail) || args.tail < 1 || !Number.isFinite(args.timeout) || args.timeout < 0) {
         console.log('[error] --tail must be a positive integer and --timeout a number of seconds.');

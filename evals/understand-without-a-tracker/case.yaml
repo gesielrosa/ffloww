@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: understand-without-a-tracker
+description: With nothing that reaches the tracker, /flow:understand says what it tried and asks for the ticket's text or link, and records no problem or criteria it made up.
+tags: [understand, sources]
+context:
+  scaffold_script: scaffold.sh

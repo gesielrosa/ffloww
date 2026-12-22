@@ -63,12 +63,13 @@ was run.
      - **Merge danger**: a one-way or two-way door (how hard it is to roll back), and
        the blast radius (what else it can affect).
      - **Steps**: one line each.
-     - **Work item**: the link.
+     - **Ticket**: its link.
 
    In any format, a claim of proof carries the command and its result, since `.specs/`
    may stay out of the repository and a log path proves nothing to the reviewer; a
    format with no room for it gets one line saying where the evidence is kept. A
-   criterion left as a `gap` is named as one. Save the
+   criterion left as a `gap` is named as one. The ticket is named the way the profile's
+   `Ticket reference` writes it, when it has one, so the tracker links the two. Save the
    draft to `.specs/<ticket-id>/pr.md` and show it to the developer. When they reshape
    it in a way they want every time, offer to record that shape as the profile's
    `Format`.
