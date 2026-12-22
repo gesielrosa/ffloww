@@ -87,5 +87,6 @@ them, or chooses to carry them forward (they stay under Open questions; one that
 waits on someone else keeps their name and the date it was asked). Once that is
 settled, summarize the problem and acceptance criteria for a quick sanity check, with
 where the ticket was read from and what you added to the profile, and name the next
-command from the `Next:` line of the state output. It builds on this conversation, so it
-runs in this session; `/clear` first only when the session has grown long.
+command from the `Next:` line of the state output. On either route that command,
+`/flow:plan` on the short one, builds on this conversation, so it runs in this session;
+`/clear` first only when the session has grown long.
