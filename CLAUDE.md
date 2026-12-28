@@ -261,6 +261,28 @@ human converges and decides.**
   what the ticket says on the point, its recommendation naming what it rests on or
   called a guess. The rule belongs to these phases, so it lives in their skills and the
   two templates, and the contract is unchanged.
+- **A pair that explore names is a line the plan asks.** The rule above held in halves.
+  Of 14 explorations of the shedbook ticket on 0.8.0 and 0.9.0 (one skill text), 12
+  named the project's two test styles under Notes and 8 gave the choice a line under
+  **For the plan**, the list `/flow:plan` takes its questions from. The six whose
+  traces were kept had all read both reports' tests whole, so nothing was missed for
+  lack of reading; and the case's judge, asked both halves in one sentence, passed two
+  of the four that had only named the pair. The pair every run listed sits in the code
+  the ticket changes (a hand count beside its helper). The one that slipped is in what
+  the change writes beside its behavior, its tests, which the map held as files the
+  change would break. So finding what the project does in two ways is a step of its
+  own in `/flow:explore`: it goes over what the change will write (tests, a setting, a
+  file, a line of output, a doc entry) as examples to follow, sets the nearest ones
+  side by side, and gives each pair it names under Notes a line under **For the
+  plan**; the template says the same where the list is written. After: 16
+  explorations of 16, in the same time and at the same cost (about 91 s and US$ 0.35),
+  with that list between two and three lines longer (8.1 to 10.7 on average). The
+  case grades the halves apart, the second by a pattern inside the section. On a
+  second, smaller project (`rota`: how commands word what they say, and where they are
+  documented) 0.9.0 already named and listed both pairs, 6 runs of 6, and still does:
+  that case guards the rule and does not measure the change. Not measured: an
+  exploration large enough to dispatch mappers (no run did), and the skill's edit
+  apart from the template's.
 - **A plan is read cold before it is approved.** Every later review compares the work
   with the plan (a step's reviewer with its spec, verify with the criteria table), so
   what is wrong in the plan passes all of them, and its author reads it with the
@@ -446,5 +468,6 @@ command prints, its output before and after in the PR draft, and a gate that wai
 the approval alone approved by the developer's next `/flow:execute` (recorded and
 checked by the state script; anything pending keeps the step open), and a plan checked
 against the disk and read cold by `flow:plan-reviewer` before the developer approves
-it. Next: a run of the runner on a real
+it, and each pair of ways `/flow:explore` names listed for the plan (a step of its own,
+over what the change writes beside its behavior). Next: a run of the runner on a real
 Windows machine (Git Bash found, output through pipes), which the tests here cannot give.

@@ -107,10 +107,13 @@ The divergent phase. Build breadth, then options — not a decision.
   smallest red case; then three to five ranked, falsifiable hypotheses, tested with
   probes that are removed before the phase ends. The options are fixes for the
   confirmed cause, and the reproduction is their proof: red now, green after.
-- Names where the code does in two ways something the change will also do (two styles
-  of test, a shared helper beside a hand-written copy of it), and lists under **For the
-  plan** the choices the options leave unsettled and the code does not answer: a name a
-  user will see, where something new goes, a nearby fix the change could take in.
+- Goes through what the change will write besides its behavior (tests, a setting, a
+  file, a line of output) and names where the project does that kind of thing in two
+  ways: two styles of test, a shared helper beside a hand-written copy of it. The code
+  does not say which one is current.
+- Lists under **For the plan** the choices the options leave unsettled and the code
+  does not answer: each of those pairs, a name a user will see, where something new
+  goes, a nearby fix the change could take in. `/flow:plan` asks you from that list.
 - Records everything in `discoveries.md`. The choice happens next, and it is yours.
 
 ## 4. Plan — `/flow:plan`

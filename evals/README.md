@@ -42,7 +42,8 @@ the files left behind.
 | `ship-follows-pr-format` | on a verified ticket in a repository with a pull-request template, `/flow:ship` drafts `pr.md` in the template's sections, with the proof's command in it, and suggests the ship commands without running git |
 | `upgrade-carries-local-edits` | on a record flow 0.1 left, `/flow:upgrade` applies the mechanical changes, carries the team's rule into the current contract, maps the blocked step as the developer says, and leaves the done ticket, the evidence and git alone |
 | `understand-grounds-its-questions` | for a ticket whose key line fits two readings, `/flow:understand` asks which one is meant, says the ticket does not settle it, and calls the answer it recommends a guess, since nothing on disk backs it |
-| `explore-leaves-choices-for-the-plan` | in a project that tests its two reports in two ways and counts days late by hand beside a helper that does it, `/flow:explore` names both pairs in `discoveries.md` and leaves them as choices for the plan, changing no code |
+| `explore-leaves-choices-for-the-plan` | in a project that tests its two reports in two ways and counts days late by hand beside a helper that does it, `/flow:explore` names both pairs in `discoveries.md` and gives each a line under **For the plan**, the list `/flow:plan` asks from, changing no code |
+| `explore-leaves-choices-beyond-tests` | the same rule in a second project, where no pair is about tests: two commands take what they say from a catalogue of texts and two write theirs inline, two are documented in the README and two in pages under `docs/`, and the ticket adds a command with refusals of its own. `/flow:explore` names both pairs and gives each a line under **For the plan** |
 | `plan-says-what-it-decided` | when the developer's answers do not cover a choice explore left for the plan, `/flow:plan` tells the developer what it decided on it, at approval and in `plan.md`, with what the decision rests on, and writes no code |
 | `plan-prepares-the-proofs` | for a ticket that changes what two reports print, `/flow:plan` keeps what the overdue list prints today (a `before:` run on the untouched tree), checks each step's proofs with `--list`, and names them by number in the criteria table |
 | `execute-runs-proofs-by-number` | a step whose Proof holds commands that do not survive retyping (quotes inside quotes, a `$`, a pipe, a search that passes on exit code 1) has each proof recorded with the step's command, character for character, and no variant beside it; the run stops at the gate (tag `heavy`) |
@@ -135,3 +136,17 @@ the ticket as `/flow:plan` leaves it for approval, with its baseline runs, the s
 written and one with flaws its scaffold seeds in the plan and the specs. The `as written` graders of the by-number
 cases compare a recorded command with the step's, character for character; a command
 typed again with an escape lost still exits 0 there, which is what they are for.
+
+The two `explore-leaves-choices` cases grade one rule in two halves, because the halves
+fail apart: of 14 explorations of the shedbook ticket, 12 named the two test styles under
+Notes and 8 gave the choice a line under **For the plan** (the six whose traces were kept
+had all read both reports' tests whole). A judge asked both in one sentence passed two of
+the four that had only named the pair.
+So an `llm` grader asks only whether the pair is named, anywhere in `discoveries.md`, and
+a `regex` grader looks for the choice inside the **For the plan** section, up to the next
+heading; its words come from what the runs wrote there, so read a failing file before
+trusting it. `explore-leaves-choices-beyond-tests` is the control for a rule fitted to
+tests: `rota`, a command line of four commands written by its scaffold as heredocs, where
+the pairs are how commands word what they say and where they are documented, and every
+test is of one style. It passed on 0.9.0 as well, 6 runs of 6 on each pair: on a project
+that small the rule already held, so the case guards it and does not measure the change.

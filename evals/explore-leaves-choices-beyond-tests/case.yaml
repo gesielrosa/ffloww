@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: explore-leaves-choices-beyond-tests
+description: >-
+  A second project for the same rule, where no pair is about tests. A small command line
+  does two things in two ways: two commands take what they say from a catalogue of texts
+  and two write theirs inline, wording the same refusals differently; two are documented in
+  the README and two in pages under docs/. The ticket adds a command with refusals of its
+  own. /flow:explore names both pairs in discoveries.md and gives each a line under For the
+  plan, changing no code.
+tags: [explore]
+context:
+  scaffold_script: scaffold.sh

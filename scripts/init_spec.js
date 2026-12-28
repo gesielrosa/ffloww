@@ -299,15 +299,16 @@ const DISCOVERIES_TEMPLATE = `# Discoveries — {ticket}
 
 ## Notes
 
-<!-- Constraints, gotchas, and prior art found in the codebase. Where the code does the
-     same kind of thing in two ways, both, with file:line. -->
+<!-- Constraints, gotchas, and prior art found in the codebase. Where the project does
+     in two ways something the change will also do (its tests included), the pair: each
+     side with file:line. -->
 
 ## For the plan
 
-<!-- One line per choice the options leave unsettled and the code does not answer: a
-     name a user will see, where something new goes, which of two existing ways the
-     change follows, a nearby fix it could take in or leave. /flow:plan asks the
-     developer each one, or decides it in the open. -->
+<!-- One line per choice the options leave unsettled and the code does not answer: for
+     each pair under Notes, which of the two ways the change follows; a name a user
+     will see, where something new goes, a nearby fix it could take in or leave.
+     /flow:plan asks the developer each one, or decides it in the open. -->
 `;
 
 const DECISIONS_TEMPLATE = `# Decisions — {ticket}

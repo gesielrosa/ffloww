@@ -64,8 +64,9 @@ run git that writes.
   relying on them; surfaces at least two viable options with pros/cons and risk/effort;
   measures the claims that decide between them (a probe under `spike/` for a behavior,
   a repository-wide search for an absence), or marks them `unverified`; names where the
-  code does the same kind of thing in two ways, and lists the choices the options leave
-  for the plan. Diverges — does not decide. A **Bug** is explored from a red reproduction first
+  project does in two ways something the change will also do (its tests included), and
+  lists each pair among the choices the options leave for the plan. Diverges — does not
+  decide. A **Bug** is explored from a red reproduction first
   (`skills/explore/BUG.md`, loaded only for bugs): a command that fails on the reported
   symptom, shrunk, then ranked falsifiable hypotheses tested with probes it removes, and
   options whose proof is the reproduction turning green.

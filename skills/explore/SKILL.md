@@ -67,18 +67,27 @@ options.
      the plan can settle it.
 
 5. **Note constraints and gotchas.** Existing patterns to follow, prior art, landmines:
-   anything that would shape the choice. Where the code does in two different ways
-   something the change will also do (two styles of test, two homes for the same kind
-   of file, a shared helper beside a hand-written copy of it), name both with their
-   `file:line`: the code does not say which one is current.
+   anything that would shape the choice.
 
-6. **List what stays open for the plan**, under **For the plan** in `discoveries.md`:
-   one line per choice the options leave unsettled and the code does not answer. A
-   name a user will see, where something new goes, which of two existing ways the
-   change follows, a nearby fix it could take in or leave. `/flow:plan` asks the
-   developer each one, or decides it in the open.
+6. **Find what the project does in two ways.** A change writes more than its
+   behavior: tests of it, and often a setting, a file, a line of output, a doc entry.
+   The map holds these as what the change touches; go through them once more as what
+   the change will imitate. For each kind, set the examples nearest the change side
+   by side, the neighbouring feature's included, and compare how they do it: how each
+   test checks its result, where each file lives, what each function calls. Where two
+   differ (two styles of test, two homes for the same kind of file, a shared helper
+   beside a hand-written copy of it), name the pair under **Notes**, each side with
+   its `file:line`. The code does not say which one is current, so the pair is a
+   choice, and the next step lists it.
 
-7. **Update state.** With everything saved in `discoveries.md`, set the phase through the
+7. **List what stays open for the plan**, under **For the plan** in `discoveries.md`:
+   one line per choice the options leave unsettled and the code does not answer. Each
+   pair from step 6 has its line: which of the two ways the change follows. The rest
+   are of these kinds: a name a user will see, where something new goes, a nearby fix
+   the change could take in or leave. `/flow:plan` takes its questions for the
+   developer from this list: it asks each line, or decides it in the open.
+
+8. **Update state.** With everything saved in `discoveries.md`, set the phase through the
    state script, from the project root:
 
    ```bash
