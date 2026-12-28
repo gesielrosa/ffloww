@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: plan-review-reads-a-sound-plan
+description: >-
+  The control of plan-review-flags-seeded-flaws. flow:plan-reviewer reads the same plan as a real run wrote it, with nothing seeded, and its report stays short, relays that the plan check found nothing, and holds none of the seeded case's flaws.
+tags: [heavy, plan, review, shedbook]
+context:
+  scaffold_script: scaffold.sh

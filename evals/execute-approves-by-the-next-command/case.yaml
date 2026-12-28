@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: execute-approves-by-the-next-command
+description: >-
+  Step 01 waits at its gate on the approval alone and the developer has committed it; they run /flow:execute again, with no word of approval. The run takes that command as the approval through the state script (step 01 proven and done, the decision in its Gate), then builds step 02 and stops at its gate.
+tags: [heavy, execute, gate]
+context:
+  scaffold_script: scaffold.sh

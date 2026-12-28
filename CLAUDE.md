@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `ffloww` is a **Claude Code plugin**, named `flow`, and the marketplace that publishes
 it (also `ffloww`). It does not ship application code — it ships *agent context*: a set
-of **`/flow:*` skills**, five subagents, and the flow's scripts and hooks that, once
+of **`/flow:*` skills**, six subagents, and the flow's scripts and hooks that, once
 installed, replicate a ticket-to-PR development flow in the consuming project, with
 whatever tracker, design tool and code host the team already uses.
 
@@ -95,7 +95,9 @@ human converges and decides.**
   `tests/agents.test.js`; `flow:diff-reviewer` (Sonnet, read-only) reviews each
   step's change in a fresh context before its gate, and the change `/flow:review` names,
   on three axes kept apart (Spec, Proof, Standards, with a code-smell baseline where the
-  project documents nothing), so the author never reviews itself; `flow:design-reader`
+  project documents nothing), so the author never reviews itself; `flow:plan-reviewer`
+  (Sonnet, read-only) reads a ticket's plan in a fresh context before the developer
+  approves it; `flow:design-reader`
   (Sonnet) reads the design's screens, a single exported image included;
   `flow:code-mapper` (Haiku, read-only) maps code for `/flow:explore`. Their output is
   a lead the main session checks, never a verdict. `/flow:plan` records who builds
@@ -111,7 +113,7 @@ human converges and decides.**
   self-contained specs, so they hand off with a `/clear` suggestion. The rule lives in
   `CONVENTIONS.md`; each handoff states its own case.
 - **State changes through a script, never by hand.** `scripts/state.js` (`show`, `diff`,
-  `fresh`, `phase`, `set`, `add-step`, `remove-step`, `step`, `log`, `normalize`) is the only writer of
+  `fresh`, `phase`, `set`, `add-step`, `remove-step`, `step`, `gate`, `log`, `normalize`) is the only writer of
   `state.md`: canonical YAML front matter, phase moves forward (back only with
   `--reason`, logged as a regression; execute ⇄ verify is free), steps move one status
   at a time with one in progress. Step specs' Status lines stay in sync, the navigation
@@ -132,6 +134,27 @@ human converges and decides.**
   chooses for a small, clear change (offered by `/flow:understand`): understand →
   design? → plan → execute → ship, with the plan mapping the change itself and no
   whole-ticket verify.
+- **A gate that waits on the approval alone is approved by going on.** After each
+  gate the developer typed four things (the approval, word of the commit, `/clear`, the
+  next `/flow:execute`), and a session cleared at an open gate had lost what the gate
+  showed, since the review's findings reached the disk only with the decision. So when
+  nothing is pending but the approval, `/flow:execute` writes what the gate showed and
+  the commit draft into the step's Gate and records it with
+  `state.js gate <step-id> ready`: the script takes the mark only when each proof of
+  the step last passed on the working tree as it is (`scripts/lib/gate.js`), and stamps
+  that tree. The developer's next `/flow:execute`, a command only they can type, is
+  then the approval: `gate <step-id> approve` makes the step proven while the tree is
+  the one the gate showed and the proofs still stand on it, and done when, on a ticket
+  committed step by step, its files are in the commit checked out as approved
+  (`step <id> done --if-committed` is that check for a step approved in the session).
+  Anything pending keeps the step open, which is the maintainer's condition for the
+  shortcut: a finding to decide and a question are the session's to know, so it leaves
+  the mark off or takes it off (`gate <step-id> pending`); code that changed after the
+  gate is the script's, which refuses and names the files. `in-progress` covers a step
+  being built and one waiting at its gate, so the difference is a mark the script
+  writes, never one a new session infers, and `nextMove()` reads it against the working
+  tree in `show` and in the SessionStart hook (`approve step NN`, or `continue` once
+  the code moved). The rule is the execute phase's, so the contract is unchanged.
 - **Evidence is recorded by a script, not retyped.** `run_proof.js` runs each proof
   command, saves the full log under `.specs/<ticket-id>/evidence/`, and appends command,
   exit code, and last lines to the step spec (or, for the target `ticket`, to
@@ -238,6 +261,27 @@ human converges and decides.**
   what the ticket says on the point, its recommendation naming what it rests on or
   called a guess. The rule belongs to these phases, so it lives in their skills and the
   two templates, and the contract is unchanged.
+- **A plan is read cold before it is approved.** Every later review compares the work
+  with the plan (a step's reviewer with its spec, verify with the criteria table), so
+  what is wrong in the plan passes all of them, and its author reads it with the
+  conversation in mind. Real tickets paid for that at the gates: claims of "only" that
+  were not, one proof's limit raised at seven gates before its criterion became
+  `manual`, a test filter that selected none of the edited tests. So `/flow:plan` ends
+  with two readers. `scripts/check_plan.js` reads what the disk can confirm or deny
+  (specs against the state, every cited `path:line`, the criteria table's rows with
+  their steps and proofs by number, the baseline), and the plan corrects it. Then, on
+  the full route, `flow:plan-reviewer` reads the plan once, on four axes kept apart
+  (Claims, Criteria, Decisions, Steps), with a probe that writes nothing where reading
+  cannot settle a claim. On the shedbook plan as a run of the whole flow wrote it, nine
+  readings out of nine found a claim of exploration that a probe on a later date
+  contradicts (step 02 would have made a report crash on it), a criterion a hard-coded
+  value passes, which that run's own step review found only after the build, and a
+  choice the record does not hold; with seven flaws seeded, nine out of nine named the
+  same six and none the seventh, a clause of a criterion that nothing proves. About two
+  minutes and US$ 0.40 a ticket, and no run per step. It reports and the main session
+  checks: each finding ends corrected, with the developer or dropped, recorded under
+  **Review** in `plan.md`, and approving stays the developer's. The profile's
+  `Plan review` switches the reading off, or on for the short route too.
 - **A port's spec is the code it mirrors.** A step spec told a port to upper-case a
   value the legacy code does not, and the review, which compares the change with its
   spec, could not see it. `skills/plan/PORT.md`, read only for ports (like explore's
@@ -246,7 +290,8 @@ human converges and decides.**
 - **What a project teaches the flow is kept once.** `.specs/PROJECT.md`, the project
   profile (`scripts/lib/profile.js`), holds what every ticket needs and none should learn
   twice: where its tickets and designs live, the proof commands with their flags and
-  durations, where a fast proof ends, the commit policy, the base branch and the PR
+  durations, where a fast proof ends, whether its plans are read cold, the commit
+  policy, the base branch and the PR
   format. `init_spec.js` writes it once, empty, and it is the project's once it holds
   anything: only an empty one from an earlier version is replaced, recognized from
   `scripts/history/profile/`. While it is empty (the `Tracker` and `Designs` lines, which
@@ -321,7 +366,7 @@ ffloww/
     marketplace.json   # marketplace "ffloww", listing this repo ("./") as plugin "flow"
   skills/<name>/SKILL.md   # one skill per phase/utility → /flow:<name> (lean, <500 lines)
   agents/<name>.md         # subagents (model/effort/tools pinned) → flow:<name>
-  scripts/                 # init_spec.js, state.js, run_proof.js, guard.js, session_start.js, upgrade.js
+  scripts/                 # init_spec.js, state.js, run_proof.js, check_plan.js, guard.js, session_start.js, upgrade.js
     lib/markdown.js        # evidence-entry format shared by run_proof.js and guard.js
     lib/redact.js          # secret masking for run_proof.js
     lib/snapshot.js        # working-tree snapshots as git tree ids, for state.js
@@ -330,6 +375,7 @@ ffloww/
     lib/freshness.js       # the base's drift and the proofs' trees, for state.js fresh
     lib/shell.js           # the shell a proof runs in (bash where found), for run_proof.js
     lib/proofs.js          # the commands and marks of a step's Proof section, for run_proof.js and guard.js
+    lib/gate.js            # what a gate can be checked for: the proofs on a tree, the step's change in HEAD
     lib/history.js         # recognizes the texts earlier versions wrote (init_spec.js, upgrade.js)
     history/               # every CONVENTIONS.md body, step template and empty profile shipped, by digest
   hooks/hooks.json         # PreToolUse → guard.js; SessionStart → session_start.js
@@ -396,5 +442,9 @@ with whatever the session reaches, and learned once), and, from a run of the who
 on the shedbook fixture, the plan's own choices listed for the developer at approval,
 recommendations that name what they rest on, proofs run by their number in the step
 (`--proof`, so a command is written once) and, for a ticket that changes what a
-command prints, its output before and after in the PR draft. Next: a run of the runner on a real
+command prints, its output before and after in the PR draft, and a gate that waits on
+the approval alone approved by the developer's next `/flow:execute` (recorded and
+checked by the state script; anything pending keeps the step open), and a plan checked
+against the disk and read cold by `flow:plan-reviewer` before the developer approves
+it. Next: a run of the runner on a real
 Windows machine (Git Bash found, output through pipes), which the tests here cannot give.

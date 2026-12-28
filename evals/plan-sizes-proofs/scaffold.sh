@@ -218,5 +218,7 @@ cat > .specs/PRF-1/steps/_TEMPLATE.md <<'STEP'
 
 <!-- Human decision: approved / changes requested / regress. Who + when. -->
 STEP
+source "$(dirname "${BASH_SOURCE[0]}")/../fixtures/profile.sh"
+profile_set "Plan review" off
 git add -A
 git -c user.name=fixture -c user.email=fixture@example.com commit -q -m "labels 1.0.0 with PRF-1 explored"

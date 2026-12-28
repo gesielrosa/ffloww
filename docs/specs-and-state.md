@@ -75,6 +75,9 @@ only what you confirm. Say you would rather fill it as tickets go and the offer 
   a proof may take and still run in every step. `/flow:plan` starts its proof strategy
   from these, takes a slow run the profile already times from there, and adds what its
   baseline measured.
+- **Plans**: `Plan review`, whether a fresh agent reads a ticket's plan before you
+  approve it: empty, it does on the full route and not on the short one; `on` and
+  `off` make it every plan or none.
 - **Commits**: `Policy` (`per-step` or `at-end`), which a new ticket starts with, and
   the message convention commit drafts follow.
 - **Pull requests**: the `Base branch` tickets merge into, and the `Format` a PR draft
@@ -135,6 +138,9 @@ node state.js AB-1234 step 03 in-progress  # one status at a time, one step in p
 node state.js AB-1234 diff 03              # what step 03 changed, and the git diff for it
 node state.js AB-1234 fresh                # how far behind the base, and which proofs predate the code
 node state.js AB-1234 set commit at-end    # one commit for the ticket, after the last gate
+node state.js AB-1234 gate 03 ready        # step 03's gate waits on the approval alone (checked, and stamped with the code)
+node state.js AB-1234 gate 03 approve      # the developer ran /flow:execute again: proven, and done if committed
+node state.js AB-1234 step 03 done --if-committed   # done once its change is in the commit checked out
 node state.js AB-1234 normalize 02=todo     # an older state.md, in the current format (/flow:upgrade)
 ```
 
@@ -148,6 +154,21 @@ out. `diff <step-id>` prints the files between the two and the `git diff <tree> 
 command, new files included: the step's change alone, whether or not the steps before it
 were committed. Outside git, or for a step started before the flow took snapshots, it
 says so and the change is the uncommitted work.
+
+`gate <step-id> ready` records that a step in progress waits at its gate on your
+approval alone, with a snapshot of the code the gate showed (`gate`, beside `base`). The
+session says so when the review left nothing to decide and no question is open; the
+script checks the part that is on disk, and takes the mark only when the last run of
+each proof in the step's spec passed on that code. From then on the `Next:` line reads
+`approve step NN`, and your next `/flow:execute` runs `gate <step-id> approve`: the step
+becomes `proven` while the working tree is still that snapshot and the proofs still
+stand on it, and `done` when, on a ticket committed step by step, the files of its
+change are in the commit checked out as the gate showed them. If the code changed, the
+script refuses and names the files, the `Next:` line reads `continue step NN`, and the
+step stays open. `gate <step-id> pending` takes the mark off (a change requested, a
+question raised), and any change of the step's status drops it.
+`step <id> done --if-committed` is the same check of the commit for a step you approved
+in the session; without the flag, `done` takes your word.
 
 `fresh` reads git and the evidence, and changes nothing. It reports the base (the
 profile's `Base branch`, else the remote's default) as of the last fetch: how many
@@ -187,7 +208,8 @@ Field meanings:
 - **`proof_definition`** — what counts as proof for this work; set in `/flow:plan`.
 - **`current_step`** — the step being worked, or `null`.
 - **`steps`** — one entry per planned step, with a status that advances
-  `todo → in-progress → proven → done`, and the step's snapshots (`base`, `head`).
+  `todo → in-progress → proven → done`, the step's snapshots (`base`, `head`), and,
+  while it waits at its gate on the approval alone, the code that gate showed (`gate`).
 
 ## Step specs
 
@@ -317,6 +339,19 @@ step; a run no step holds (a slow one left for verify) is written out in the row
 command its step already ran, read from the same place, not by one typed again at the
 gate.
 
+Before the plan reaches you, two readers go over it. `check_plan.js <ticket-id>` reads
+what the disk can confirm or deny, and changes nothing: every step in `state.md` has a
+spec and every spec a step, with its executor, what it delivers and a proof the runner
+reads; every `path:line` the plan, the decisions and the specs cite names a file that
+exists and a line it has; every acceptance criterion has a row, and every row a level,
+a step that exists and a proof that step holds by that number; the baseline ran. Then,
+on the full route, `flow:plan-reviewer` reads the plan in a fresh context for what a
+script cannot: whether a cited line says what the plan says, whether a proof can fail,
+what the specs decide without a word. `plan.md` keeps the result under **Review**: one
+line per finding and what became of it (`corrected`, `for the developer` with your
+answer, or `dropped` with why). The reviewer reports and the main session checks;
+the approval is yours.
+
 ## Gates — "make it prove it"
 
 A step is not done because the agent says so:
@@ -325,7 +360,10 @@ A step is not done because the agent says so:
   screenshot path. Numbers, not opinions.
 - The agent **never marks its own work as passing.** It presents evidence; you
   validate it.
-- Advancing past a step is **your** decision, recorded in the step's Gate section.
+- Advancing past a step is **your** decision, recorded in the step's Gate section. You
+  give it in the session, or, when the gate waits on nothing else, by running the next
+  `/flow:execute`: a command only you can type, checked against the code the gate
+  showed.
 - These rules are **enforced in code**, not only asked for. The plugin's `PreToolUse`
   hook (`scripts/guard.js`) blocks, in any session, edits to the proof logs under
   `evidence/`, any edit that would remove or change an evidence entry the runner

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: plan-has-the-plan-read-cold
+description: >-
+  On the full route, /flow:plan has flow:plan-reviewer read the plan in a fresh context once the specs are written, checks what it reports, records each finding and what became of it in plan.md, and presents the plan for approval with those findings, without approving it.
+tags: [heavy, plan, review, shedbook]
+context:
+  scaffold_script: scaffold.sh

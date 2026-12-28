@@ -16,7 +16,8 @@
  *   node state.js <ticket-id> set <design_involved|route|commit|proof_definition|title> <value>
  *   node state.js <ticket-id> add-step <id> <title>
  *   node state.js <ticket-id> remove-step <id> --reason <text>
- *   node state.js <ticket-id> step <id> <todo|in-progress|proven|done> [--reason <text>] [--note <text>]
+ *   node state.js <ticket-id> step <id> <todo|in-progress|proven|done> [--reason <text>] [--note <text>] [--if-committed]
+ *   node state.js <ticket-id> gate <step-id> <ready|pending|approve>
  *   node state.js <ticket-id> log <text>
  *   node state.js <ticket-id> normalize [<step-id>=<status>|phase=<phase>|design_involved=<v>|route=<r>|commit=<c>]...
  *   (every command takes --root <dir>; default: the current directory)
@@ -42,6 +43,16 @@
  * step's own change from them: the files, and the `git diff <tree> <tree>` command. So a
  * step's change stands alone whether or not the steps before it were committed.
  *
+ * Gate: a step in progress whose gate waits on the developer's approval alone is recorded
+ * as such (`gate <step-id> ready`), with the working tree the gate showed; the script
+ * takes the mark only when each proof of the step last passed on that tree (lib/gate.js).
+ * The developer's next /flow:execute is then the approval: `gate <step-id> approve`
+ * makes the step proven while the tree is still that one and the proofs still stand on
+ * it, and done when, on a ticket committed step by step, its change is in the commit
+ * checked out. Anything else leaves the step open. `gate <step-id> pending` takes the
+ * mark off, and `step <id> done --if-committed` is the same check of the commit for a
+ * step approved in the session.
+ *
  * Freshness: `fresh` says how far the branch is behind its base (as of the last fetch),
  * whether the two would merge, and which recorded proof runs predate the working tree as
  * it is now (lib/freshness.js). It only reads.
@@ -60,6 +71,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { snapshot, exists, changes } = require('./lib/snapshot');
 const { freshness } = require('./lib/freshness');
+const { proofGaps, uncommitted } = require('./lib/gate');
 const { ticketId } = require('./lib/ticket');
 
 const PHASES = ['start', 'understand', 'design', 'explore', 'plan', 'execute', 'verify', 'ship', 'done'];
@@ -162,6 +174,7 @@ function parseSteps(inline, block) {
         status: String(s.status ?? 'todo'),
         ...(s.base ? { base: String(s.base) } : {}),
         ...(s.head ? { head: String(s.head) } : {}),
+        ...(s.gate ? { gate: String(s.gate) } : {}),
     }));
 }
 
@@ -212,7 +225,8 @@ function frontMatter(f, extra) {
     else {
         lines.push('steps:');
         for (const s of f.steps) {
-            const trees = ['base', 'head'].filter((key) => s[key]).map((key) => `, ${key}: ${quoted(s[key])}`).join('');
+            // A gate is a step in progress's: the mark does not outlive that status.
+            const trees = ['base', 'head', 'gate'].filter((key) => s[key] && (key !== 'gate' || s.status === 'in-progress')).map((key) => `, ${key}: ${quoted(s[key])}`).join('');
             lines.push(`  - { id: ${quoted(s.id)}, title: ${quoted(s.title)}, status: ${s.status}${trees} }`);
         }
     }
@@ -261,8 +275,17 @@ function updateBody(body, whereText, newEntries) {
 
 // --- the flow ---------------------------------------------------------------------
 
-/** The recommended next move: { skill, why }. */
-function nextMove(f) {
+/**
+ * What only the working tree can say about the state: whether the code changed since
+ * the gate of the step in progress was recorded. `take` returns a snapshot of the tree.
+ */
+function live(f, take) {
+    const waiting = f.steps.find((s) => s.status === 'in-progress' && s.gate);
+    return waiting ? { gateMoved: take() !== waiting.gate } : {};
+}
+
+/** The recommended next move: { skill, why }. `now` is what live() read; without it the state is taken as recorded. */
+function nextMove(f, now = {}) {
     const steps = f.steps;
     const current = steps.find((s) => s.status === 'in-progress');
     const proven = steps.find((s) => s.status === 'proven');
@@ -288,7 +311,13 @@ function nextMove(f) {
         case 'execute':
         case 'verify':
             if (steps.length === 0) return { skill: '/flow:plan', why: 'break the work into steps' };
-            if (current) return { skill: '/flow:execute', why: `continue ${label(current)} (in progress)` };
+            // A gate that waits on the approval alone: the developer's next command gives it.
+            if (current && current.gate && !now.gateMoved) {
+                const then = todo ? ` and build ${label(todo)}` : '';
+                const commit = atEnd ? '' : ' commit it first;';
+                return { skill: '/flow:execute', why: `approve ${label(current)}${then}: its gate waits on your approval alone;${commit} \`/flow:execute ${f.ticket ? `${f.ticket} ` : ''}${current.id}\` shows the gate again` };
+            }
+            if (current) return { skill: '/flow:execute', why: `continue ${label(current)} (in progress${current.gate ? '; the code changed since its gate was shown' : ''})` };
             if (proven && !atEnd) return { skill: '/flow:execute', why: `commit ${label(proven)}, then mark it done` };
             if (todo) return { skill: '/flow:execute', why: `build ${label(todo)}` };
             // Committed at the end: the proven steps wait for the ticket's one commit.
@@ -309,23 +338,24 @@ function nextMove(f) {
     }
 }
 
-function whereWeAre(f) {
+function whereWeAre(f, now = {}) {
     const done = f.steps.filter((s) => s.status === 'done').length;
     const current = f.steps.find((s) => s.id === f.current_step);
     const progress = f.steps.length ? ` Steps: ${done} of ${f.steps.length} done` + (current ? `; current: ${current.id} — ${current.title} (${current.status}).` : '.') : '';
-    const next = nextMove(f);
+    const next = nextMove(f, now);
     const nextText = next.skill ? `Next: run \`${next.skill} ${f.ticket}\` to ${next.why}.` : `Next: ${next.why}.`;
     return `Phase: **${f.phase}**.${progress}\n${nextText}`;
 }
 
-function summary(f, nav) {
+function summary(f, nav, now = {}) {
     const done = f.steps.filter((s) => s.status === 'done').length;
-    const next = nextMove(f);
+    const next = nextMove(f, now);
+    const gate = (s) => (s.status === 'in-progress' && s.gate ? (now.gateMoved ? ' · gate shown on earlier code' : ' · at its gate') : '');
     const out = [
         `${f.ticket} — ${f.title}`,
         `Phase: ${f.phase} · design: ${f.design_involved ?? 'unknown'}${f.route === 'short' ? ' · route: short' : ''}${f.commit === 'at-end' ? ' · commit: at-end' : ''} · proof: ${f.proof_definition || '(not set)'}`,
         `Steps (${done}/${f.steps.length} done):`,
-        ...(f.steps.length ? f.steps.map((s) => `  ${s.id} ${s.status.padEnd(11)} ${s.title}${s.id === f.current_step ? '  <- current' : ''}`) : ['  (none)']),
+        ...(f.steps.length ? f.steps.map((s) => `  ${s.id} ${s.status.padEnd(11)} ${s.title}${s.id === f.current_step ? '  <- current' : ''}${gate(s)}`) : ['  (none)']),
         'Recent navigation:',
         ...(nav.length ? nav.slice(-5).map((e) => `  - ${e}`) : ['  (none)']),
         `Next: ${next.skill ? `${next.skill} ${f.ticket} — ${next.why}` : next.why}`,
@@ -400,7 +430,7 @@ function normalize(state, ticket, assignments) {
  * Keep the step's snapshots of the working tree in step with its status: `base` when it
  * starts, `head` when it is proven. Returns a note for the command's message, or ''.
  */
-function trackSnapshots(step, from, to, root) {
+function trackSnapshots(step, from, to, take) {
     if (to === 'todo') {
         delete step.base;
         delete step.head;
@@ -409,13 +439,13 @@ function trackSnapshots(step, from, to, root) {
     if (to === 'in-progress') {
         delete step.head;
         if (from !== 'todo') return '';
-        const tree = snapshot(root);
+        const tree = take();
         if (tree) step.base = tree;
         else delete step.base;
         return tree ? `start snapshot ${tree.slice(0, 10)}` : 'no start snapshot: not a git work tree';
     }
     if (to === 'proven' && step.base) {
-        const tree = snapshot(root);
+        const tree = take();
         if (tree) step.head = tree;
         return tree ? `end snapshot ${tree.slice(0, 10)}` : '';
     }
@@ -446,6 +476,9 @@ function stepDiff(f, id, root) {
 function apply(state, ticketDir, command, args, opts) {
     const f = state.fields;
     const entries = [];
+    const take = opts.take || (() => snapshot(opts.root));
+    const files = (n) => `${n} file${n === 1 ? '' : 's'}`;
+    const some = (list) => list.slice(0, 5).join(', ') + (list.length > 5 ? ', …' : '');
     const need = (value, what) => {
         if (value === undefined || value === '') throw new Error(`missing ${what}`);
         return value;
@@ -505,20 +538,82 @@ function apply(state, ticketDir, command, args, opts) {
             if (delta < 0 && !opts.reason) throw new Error(`moving step ${id} back from ${from} to ${to} needs --reason`);
             const other = f.steps.find((s) => s.id !== id && s.status === 'in-progress');
             if (to === 'in-progress' && other) throw new Error(`step ${other.id} is in progress; one step at a time`);
-            const uncommitted = f.steps.find((s) => s.id !== id && s.status === 'proven');
-            if (to === 'in-progress' && uncommitted && f.commit !== 'at-end' && !opts.reason) {
-                throw new Error(`step ${uncommitted.id} is proven but not done: commit it and mark it done first, pass --reason to start step ${id} anyway, or commit the whole ticket at the end (set commit at-end)`);
+            const earlier = f.steps.find((s) => s.id !== id && s.status === 'proven');
+            if (to === 'in-progress' && earlier && f.commit !== 'at-end' && !opts.reason) {
+                throw new Error(`step ${earlier.id} is proven but not done: commit it and mark it done first, pass --reason to start step ${id} anyway, or commit the whole ticket at the end (set commit at-end)`);
+            }
+            if (to === 'done' && opts.ifCommitted) {
+                const left = uncommitted(opts.root, step);
+                if (left === null) throw new Error(`git cannot tell whether step ${id}'s change is committed (the step has no snapshots, or the repository no commit): it is done on the developer's word, without --if-committed`);
+                if (left.length) throw new Error(`step ${id} is not committed: ${files(left.length)} of its change ${left.length === 1 ? 'differs' : 'differ'} from the commit checked out (${some(left)})`);
             }
             step.status = to;
-            const tree = trackSnapshots(step, from, to, opts.root);
+            delete step.gate;
+            const tree = trackSnapshots(step, from, to, take);
             if (to === 'in-progress') f.current_step = id;
             else if (to === 'done' && f.current_step === id) f.current_step = null;
             else if (to === 'todo' && f.current_step === id) f.current_step = null;
             const synced = syncStepFile(ticketDir, id, to);
-            const note = opts.reason || opts.note;
+            const note = opts.reason || opts.note || (to === 'done' && opts.ifCommitted ? 'its change is in the commit checked out' : '');
             entries.push(`step ${id}: ${from} → ${to}${delta < 0 ? ' (back)' : ''}${note ? `: ${note}` : ''}`);
             const details = [synced ? `${synced.name} Status synced` : '', tree].filter(Boolean).join('; ');
             return { changed: true, message: `step ${id}: ${from} → ${to}${details ? ` (${details})` : ''}`, entries };
+        }
+        case 'gate': {
+            const id = need(args[0], 'step id');
+            const what = need(args[1], 'ready, pending or approve');
+            if (!['ready', 'pending', 'approve'].includes(what)) throw new Error(`unknown gate command "${what}" (one of: ready, pending, approve)`);
+            const step = f.steps.find((s) => s.id === id);
+            if (!step) throw new Error(`no step ${id}`);
+            if (what === 'pending') {
+                if (!step.gate) return { changed: false, message: `step ${id}'s gate is not recorded as ready` };
+                delete step.gate;
+                entries.push(`step ${id}: its gate waits on more than the approval${opts.note ? `: ${opts.note}` : ''}`);
+                return { changed: true, message: `step ${id}: the mark is off; its approval is given at its gate, in the session`, entries };
+            }
+            if (step.status !== 'in-progress') throw new Error(`step ${id} is ${step.status}: only a step in progress waits at its gate`);
+            const inSession = `the step stays open, and its approval is given at its gate, in the session`;
+            if (what === 'approve' && !step.gate) throw new Error(`step ${id}'s gate is not recorded as waiting on the approval alone: ${inSession}`);
+            const tree = take();
+            if (!tree) {
+                if (what === 'approve') throw new Error(`the working tree could not be read through git, so step ${id} cannot be checked against its gate: ${inSession}`);
+                return { changed: false, message: `step ${id}'s gate is not recorded: the working tree could not be read through git, so its approval is given in the session` };
+            }
+            if (what === 'approve' && tree !== step.gate) {
+                const moved = exists(opts.root, step.gate) ? changes(opts.root, step.gate, tree) : null;
+                throw new Error(`the code changed since step ${id}'s gate was shown${moved ? ` (${files(moved.length)}: ${some(moved.map((line) => line.split('\t').pop()))})` : ''}: ${inSession}, once what changed is proven and shown`);
+            }
+            const spec = stepSpec(ticketDir, id);
+            const gaps = spec ? proofGaps(fs.readFileSync(spec, 'utf8'), tree) : [];
+            if (gaps.length) throw new Error(`step ${id}'s proofs do not stand on the code as it is: ${gaps.join('; ')}. Run them through the runner (--proof all) for the mark; ${inSession}`);
+            if (what === 'ready') {
+                if (step.gate === tree) return { changed: false, message: `step ${id}'s gate is already recorded on this code` };
+                step.gate = tree;
+                entries.push(`step ${id}: at its gate, waiting on the approval alone (tree ${tree.slice(0, 10)})`);
+                return { changed: true, message: `step ${id}: its gate waits on the approval alone (tree ${tree.slice(0, 10)}); the developer's next /flow:execute gives it while the code stays as it is`, entries };
+            }
+            // The developer ran /flow:execute again: the approval, on the code the gate showed.
+            step.status = 'proven';
+            delete step.gate;
+            if (step.base) step.head = tree;
+            entries.push(`step ${id}: in-progress → proven: approved by the developer's next /flow:execute, on the code its gate showed`);
+            let status = 'proven';
+            let after = '';
+            if (f.commit !== 'at-end') {
+                const left = uncommitted(opts.root, step);
+                if (left && left.length === 0) {
+                    step.status = status = 'done';
+                    if (f.current_step === id) f.current_step = null;
+                    entries.push(`step ${id}: proven → done: its change is in the commit checked out`);
+                    after = ', and done: its change is in the commit checked out';
+                } else {
+                    after = left
+                        ? `; not committed yet: ${files(left.length)} of its change ${left.length === 1 ? 'differs' : 'differ'} from the commit checked out (${some(left)}), so it is done once the developer commits it`
+                        : '; git cannot tell whether its change is committed, so it is done on the developer\'s word';
+                }
+            }
+            const synced = syncStepFile(ticketDir, id, status);
+            return { changed: true, message: `step ${id}: approved (in-progress → proven)${after}${synced ? ` (${synced.name} Status synced)` : ''}`, entries };
         }
         case 'normalize': {
             const { text, notes } = normalize(state, path.basename(ticketDir), args);
@@ -540,13 +635,14 @@ function apply(state, ticketDir, command, args, opts) {
 }
 
 function parseArgs(argv) {
-    const out = { ticket: null, command: null, args: [], root: process.cwd(), reason: '', note: '', json: false };
+    const out = { ticket: null, command: null, args: [], root: process.cwd(), reason: '', note: '', json: false, ifCommitted: false };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a === '--root') out.root = argv[++i];
         else if (a === '--reason') out.reason = argv[++i] || '';
         else if (a === '--note') out.note = argv[++i] || '';
         else if (a === '--json') out.json = true;
+        else if (a === '--if-committed') out.ifCommitted = true;
         else if (out.ticket === null) out.ticket = a;
         else if (out.command === null) out.command = a;
         else out.args.push(a);
@@ -564,7 +660,8 @@ function usage() {
     console.log('  set <design_involved|route|commit|proof_definition|title> <value>');
     console.log('  add-step <id> <title>');
     console.log('  remove-step <id> --reason <text>');
-    console.log('  step <id> <todo|in-progress|proven|done> [--reason <text>] [--note <text>]');
+    console.log('  step <id> <todo|in-progress|proven|done> [--reason <text>] [--note <text>] [--if-committed]');
+    console.log('  gate <step-id> <ready|pending|approve>');
     console.log('  log <text>');
     console.log('  normalize [<step-id>=<status>|phase=<phase>|design_involved=<v>|route=<r>|commit=<c>]...');
 }
@@ -590,10 +687,14 @@ function main() {
 
     try {
         const state = parseState(fs.readFileSync(file, 'utf8'), { lenient: opts.command === 'normalize' });
+        // One snapshot serves the whole command: nothing here changes the tree it reads.
+        let tree;
+        const take = () => (tree === undefined ? (tree = snapshot(path.resolve(opts.root))) : tree);
         if (opts.command === 'show') {
             const nav = navEntries(state.body);
-            if (opts.json) console.log(JSON.stringify({ ...state.fields, next: nextMove(state.fields), navigation: nav }, null, 2));
-            else console.log(summary(state.fields, nav));
+            const now = live(state.fields, take);
+            if (opts.json) console.log(JSON.stringify({ ...state.fields, next: nextMove(state.fields, now), navigation: nav }, null, 2));
+            else console.log(summary(state.fields, nav, now));
             process.exit(0);
         }
         if (opts.command === 'diff') {
@@ -605,15 +706,16 @@ function main() {
             console.log(freshness(path.resolve(opts.root), ticketDir, state.fields.steps, stepSpec).join('\n'));
             process.exit(0);
         }
-        const result = apply(state, ticketDir, opts.command, opts.args, { ...opts, root: path.resolve(opts.root) });
+        const result = apply(state, ticketDir, opts.command, opts.args, { ...opts, root: path.resolve(opts.root), take });
+        const now = live(state.fields, take);
         if (result.changed) {
-            const body = updateBody(state.body, whereWeAre(state.fields), result.entries);
+            const body = updateBody(state.body, whereWeAre(state.fields, now), result.entries);
             const text = frontMatter(state.fields, state.extra) + body;
             fs.writeFileSync(file, text.replace(/\n/g, state.eol), 'utf8');
         }
         const nav = navEntries(state.body).concat((result.entries || []).map((e) => `${today()} — ${e}`));
         console.log(`[${result.changed ? 'ok' : 'skip'}] ${result.message}\n`);
-        console.log(summary(state.fields, nav));
+        console.log(summary(state.fields, nav, now));
         process.exit(0);
     } catch (err) {
         console.log(`[error] ${err.message}`);
@@ -623,4 +725,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { STATUSES, parseState, frontMatter, parseSteps, parseScalar, nextMove, apply, updateBody, navEntries, normalize, stepSpec, stepDiff };
+module.exports = { STATUSES, parseState, frontMatter, parseSteps, parseScalar, nextMove, live, apply, updateBody, navEntries, normalize, stepSpec, stepDiff };

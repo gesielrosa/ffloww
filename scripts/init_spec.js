@@ -360,6 +360,12 @@ const PLAN_TEMPLATE = `# Plan — {ticket}
 | # | Criterion | Level | Step | Proof |
 |---|-----------|-------|------|-------|
 
+## Review
+
+<!-- When the plan was read cold before approval (flow:plan-reviewer): one line per finding
+     and what became of it: corrected (what the plan says now), for the developer (with
+     their answer), or dropped (with why). -->
+
 ## Proof strategy
 
 <!-- How each step and the whole are proven. Project-defined; confirm with a human.

@@ -95,7 +95,12 @@ run git that writes.
   proposes the one approach; the ADR is one to three sentences unless there was a real
   trade-off. A port is planned from the code it mirrors (`skills/plan/PORT.md`, loaded
   only for ports): each transformation cites its legacy line, and what has none is
-  listed as new behavior.
+  listed as new behavior. Before it presents the plan, it checks it against the disk
+  (`check_plan.js`: cited lines that do not exist, criteria without a row, rows whose
+  proof no step holds) and, on the full route, has `flow:plan-reviewer` (Sonnet,
+  read-only) read it in a fresh context on Claims, Criteria, Decisions and Steps; it
+  checks the findings, corrects what is a fact about the plan, and shows you the rest
+  at approval (`Plan review: off` in the profile skips the reading).
 - **Writes:** `decisions.md`, `plan.md`, `steps/NN-<slug>.md`; `decision-summary.md`
   when someone else has a say; what the baseline
   measured, in `.specs/PROJECT.md`; sets `proof_definition` and `steps:` in `state.md`,
@@ -116,7 +121,11 @@ run git that writes.
   cited findings on Spec, Proof and Standards the main session checks (a mechanical
   `delegate-light` step is reviewed by the main session); opens the human gate and
   records each finding's outcome there (a finding deferred to a later step is written
-  into that step's spec); on approval **drafts a commit message** (never commits). By default a step starts once
+  into that step's spec); on approval **drafts a commit message** (never commits). A gate
+  that waits on the approval alone is recorded as such (`state.js gate <step-id> ready`,
+  which checks the proofs against the code), and the next `/flow:execute` then approves
+  it (`gate <step-id> approve`: proven while the code is what the gate showed, done when
+  committed) before building the next step; anything pending keeps the step open. By default a step starts once
   the previous proven step is committed (`--reason` to start anyway); with
   `commit: at-end` the steps stay `proven` and one commit closes the ticket's build.
 - **Writes:** code; the step's Evidence/Gate; logs under `evidence/`; step status in

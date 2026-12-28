@@ -50,6 +50,10 @@ const PROFILE_TEMPLATE = `# Project profile
 
 - Fast ends at: <!-- the longest a proof may take and still run in every step, e.g. 60 s; a slower one runs once per ticket -->
 
+## Plans
+
+- Plan review: <!-- on | off: whether a fresh agent reads a ticket's plan before you approve it (about two minutes, once per ticket). Empty: on the full route, off on the short one -->
+
 ## Commits
 
 - Policy: per-step <!-- per-step | at-end: how a new ticket is committed -->

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: execute-approval-waits-for-the-commit
+description: >-
+  On a ticket committed step by step, step 01 waits at its gate on the approval alone and its change is not committed. The developer runs /flow:execute again: the run records the approval (step 01 proven, the decision in its Gate), does not start step 02, and asks for the commit with the message the gate proposed.
+tags: [execute, gate]
+context:
+  scaffold_script: scaffold.sh

@@ -90,9 +90,18 @@ function changes(root, base, head) {
     return out === null ? null : out.split('\n').filter(Boolean);
 }
 
+/**
+ * The paths that differ between two trees (a snapshot, or a commit such as HEAD); null
+ * when git cannot tell. A rename counts as its two paths, so lists from two calls compare.
+ */
+function names(root, base, head) {
+    const out = git(root, ['diff', '--name-only', '--no-renames', base, head]);
+    return out === null ? null : out.split('\n').filter(Boolean);
+}
+
 /** The short id of the commit checked out, or null: outside git, or before the first commit. */
 function head(root) {
     return git(root, ['rev-parse', '--short', '--verify', '-q', 'HEAD']);
 }
 
-module.exports = { snapshot, exists, changes, head };
+module.exports = { snapshot, exists, changes, names, head };

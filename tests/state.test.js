@@ -377,3 +377,160 @@ test('normalize adds the commit line to an older state and maps a value the flow
     assert.equal(state('normalize', 'commit=at-end').code, 0);
     assert.match(read(), /^commit: at-end$/m);
 });
+
+/** Step 01 in progress with a change, and a Proof of commands the runner reads by number. */
+function atWork(setup, commands = ['`node -e "process.exit(0)"`', '`node -e "process.exit(1)"` — expect 1']) {
+    const spec = path.join(setup.dir, 'steps', '01-exporter.md');
+    fs.writeFileSync(spec, fs.readFileSync(spec, 'utf8').replace(/## Proof\n[\s\S]*?\n## Evidence/, `## Proof\n\n${commands.map((c, i) => `${i + 1}. ${c}`).join('\n')}\n\n## Evidence`));
+    setup.state('phase', 'execute');
+    setup.state('step', '01', 'in-progress');
+    fs.appendFileSync(path.join(setup.root, 'src', 'a.js'), 'const exporter = 2;\n');
+    const prove = (...args) => run('run_proof.js', ['AB-1', '01', '--root', setup.root, ...(args.length ? args : ['--proof', 'all'])]);
+    const commit = () => {
+        git(setup.repo, 'add', '--', 'src');
+        git(setup.repo, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-q', '-m', 'step 01');
+    };
+    return { spec, prove, commit };
+}
+
+test('a gate that waits on the approval alone is recorded with the code it showed, once the proofs stand on it', () => {
+    const s = gitSetup();
+    const { prove } = atWork(s);
+    const early = s.state('gate', '01', 'ready');
+    assert.equal(early.code, 1);
+    assert.match(early.out, /step 01's proofs do not stand on the code as it is: proof 1 has no run; proof 2 has no run\. Run them through the runner \(--proof all\)/);
+    assert.equal(s.read().steps[0].gate, undefined);
+    assert.match(s.state('show').out, /Next: \/flow:execute AB-1 — continue step 01 — Add the exporter \(in progress\)/);
+
+    assert.equal(prove().code, 0);
+    const ready = s.state('gate', '01', 'ready');
+    assert.match(ready.out, /\[ok\] step 01: its gate waits on the approval alone \(tree [0-9a-f]{10}\)/);
+    assert.match(ready.out, /01 in-progress Add the exporter {2}<- current · at its gate\n/);
+    assert.match(ready.out, /Next: \/flow:execute AB-1 — approve step 01 — Add the exporter and build step 02 — Wire the button: its gate waits on your approval alone; commit it first; `\/flow:execute AB-1 01` shows the gate again/);
+    assert.match(s.read().steps[0].gate, /^[0-9a-f]{40}$/);
+    assert.match(fs.readFileSync(path.join(s.dir, 'state.md'), 'utf8'), /Next: run `\/flow:execute AB-1` to approve step 01 — Add the exporter and build step 02[\s\S]*— step 01: at its gate, waiting on the approval alone \(tree [0-9a-f]{10}\)\n$/);
+    assert.match(s.state('gate', '01', 'ready').out, /\[skip\] step 01's gate is already recorded on this code/);
+    assert.equal(JSON.parse(s.state('show', '--json').out).next.why.startsWith('approve step 01'), true);
+
+    // The code changes after the gate: the mark stays on disk, and reads as a step to continue.
+    fs.appendFileSync(path.join(s.root, 'src', 'a.js'), '// one more line\n');
+    assert.match(s.state('show').out, /<- current · gate shown on earlier code\n[\s\S]*Next: \/flow:execute AB-1 — continue step 01 — Add the exporter \(in progress; the code changed since its gate was shown\)/);
+    const moved = s.state('gate', '01', 'approve');
+    assert.equal(moved.code, 1);
+    assert.match(moved.out, /the code changed since step 01's gate was shown \(1 file: src\/a\.js\): the step stays open/);
+    assert.equal(s.read().steps[0].status, 'in-progress');
+
+    assert.match(s.state('gate', '01', 'pending', '--note', 'the developer asked for a rename').out, /\[ok\] step 01: the mark is off/);
+    assert.equal(s.read().steps[0].gate, undefined);
+    assert.match(s.state('gate', '01', 'pending').out, /\[skip\]/);
+    assert.match(s.state('gate', '01', 'approve').out, /step 01's gate is not recorded as waiting on the approval alone/);
+    assert.equal(s.state('gate', '01', 'maybe').code, 1);
+    assert.equal(s.state('gate', '02', 'ready').code, 1, 'a step that has not started has no gate');
+});
+
+test('the next /flow:execute approves a step at its gate, and it is done when its change is committed', () => {
+    const s = gitSetup();
+    const { spec, prove, commit } = atWork(s);
+    prove();
+    s.state('gate', '01', 'ready');
+    const tree = s.read().steps[0].gate;
+    commit();
+    assert.match(s.state('show').out, /Next: \/flow:execute AB-1 — approve step 01/, 'a commit leaves the working tree as the gate showed it');
+
+    const approved = s.state('gate', '01', 'approve');
+    assert.equal(approved.code, 0, approved.out);
+    assert.match(approved.out, /\[ok\] step 01: approved \(in-progress → proven\), and done: its change is in the commit checked out \(01-exporter\.md Status synced\)/);
+    assert.match(approved.out, /Next: \/flow:execute AB-1 — build step 02 — Wire the button/);
+    const step = s.read().steps[0];
+    assert.deepEqual([step.status, step.head, step.gate], ['done', tree, undefined]);
+    assert.equal(s.read().current_step, null);
+    assert.match(fs.readFileSync(spec, 'utf8'), /^- Status: done <!--/m);
+    assert.match(fs.readFileSync(path.join(s.dir, 'state.md'), 'utf8'), /— step 01: in-progress → proven: approved by the developer's next \/flow:execute, on the code its gate showed\n- \S+ — step 01: proven → done: its change is in the commit checked out\n$/);
+    assert.equal(s.state('step', '02', 'in-progress').code, 0);
+});
+
+test('approved before its commit, a step stays proven and names what is not committed; done --if-committed follows the commit', () => {
+    const s = gitSetup();
+    const { prove, commit } = atWork(s);
+    prove();
+    s.state('gate', '01', 'ready');
+    const approved = s.state('gate', '01', 'approve');
+    assert.match(approved.out, /\[ok\] step 01: approved \(in-progress → proven\); not committed yet: 1 file of its change differs from the commit checked out \(src\/a\.js\), so it is done once the developer commits it/);
+    assert.match(approved.out, /Next: \/flow:execute AB-1 — commit step 01 — Add the exporter, then mark it done/);
+    assert.equal(s.read().steps[0].status, 'proven');
+    assert.match(s.state('step', '02', 'in-progress').out, /step 01 is proven but not done/);
+
+    const early = s.state('step', '01', 'done', '--if-committed');
+    assert.equal(early.code, 1);
+    assert.match(early.out, /step 01 is not committed: 1 file of its change differs from the commit checked out \(src\/a\.js\)/);
+    commit();
+    // Work of a later step, uncommitted, is not this step's.
+    fs.writeFileSync(path.join(s.root, 'src', 'button.js'), 'module.exports = {};\n');
+    assert.equal(s.state('step', '01', 'done', '--if-committed').code, 0);
+    assert.match(fs.readFileSync(path.join(s.dir, 'state.md'), 'utf8'), /— step 01: proven → done: its change is in the commit checked out\n$/);
+});
+
+test('on a ticket committed at the end, the approval leaves the step proven and the next one free to start', () => {
+    const s = gitSetup();
+    s.state('set', 'commit', 'at-end');
+    const { prove } = atWork(s);
+    prove();
+    assert.match(s.state('gate', '01', 'ready').out, /approve step 01 — Add the exporter and build step 02 — Wire the button: its gate waits on your approval alone; `\/flow:execute AB-1 01` shows the gate again/);
+    const approved = s.state('gate', '01', 'approve');
+    assert.match(approved.out, /\[ok\] step 01: approved \(in-progress → proven\) \(01-exporter\.md Status synced\)/);
+    assert.equal(s.read().steps[0].status, 'proven');
+    assert.equal(s.state('step', '02', 'in-progress').code, 0);
+});
+
+test('a proof that failed, ran on other code or ran only before the change keeps the gate from being recorded', () => {
+    const failing = gitSetup();
+    atWork(failing, ['`node -e "process.exit(3)"`']).prove();
+    assert.match(failing.state('gate', '01', 'ready').out, /proof 1 did not pass in its last run \(\S+Z\)/);
+
+    const stale = gitSetup();
+    const work = atWork(stale, ['`node -e "process.exit(0)"`', '`node -e "process.exit(0)"`']);
+    work.prove();
+    fs.appendFileSync(path.join(stale.root, 'src', 'a.js'), '// a late fix\n');
+    work.prove('--proof', '2');
+    assert.match(stale.state('gate', '01', 'ready').out, /do not stand on the code as it is: proof 1 last ran on other code than the code here now \(\S+Z\)\. Run them/);
+    work.prove();
+    assert.equal(stale.state('gate', '01', 'ready').code, 0);
+    // A run that fails after the mark holds the approval back.
+    const spec = fs.readFileSync(work.spec, 'utf8');
+    fs.writeFileSync(work.spec, spec.replace('1. `node -e "process.exit(0)"`', '1. `node -e "process.exit(4)"`'));
+    work.prove('--proof', '1');
+    assert.match(stale.state('gate', '01', 'approve').out, /proof 1 did not pass in its last run/);
+    assert.equal(stale.read().steps[0].status, 'in-progress');
+
+    const red = gitSetup();
+    const before = atWork(red, ['`node -e "process.exit(1)"` — red first']);
+    before.prove('--red', '--proof', 'all');
+    assert.match(red.state('gate', '01', 'ready').out, /proof 1 has no run/);
+});
+
+test('outside git the gate is not recorded, and a mark does not outlive the step being in progress', () => {
+    const plain = setup();
+    plain.state('add-step', '01', 'One');
+    plain.state('step', '01', 'in-progress');
+    const none = plain.state('gate', '01', 'ready');
+    assert.equal(none.code, 0);
+    assert.match(none.out, /\[skip\] step 01's gate is not recorded: the working tree could not be read through git, so its approval is given in the session/);
+
+    const s = gitSetup();
+    atWork(s).prove();
+    s.state('gate', '01', 'ready');
+    s.state('step', '01', 'proven');
+    assert.equal(s.read().steps[0].gate, undefined, 'approved in the session: the mark goes');
+    s.state('step', '01', 'in-progress', '--reason', 'changes requested after approval');
+    assert.equal(s.read().steps[0].gate, undefined);
+});
+
+test('the next move of a step at its gate: the approval, with the commit first on a ticket committed step by step', () => {
+    const steps = [{ id: '01', title: 'One', status: 'in-progress', gate: 'a'.repeat(40) }, { id: '02', title: 'Two', status: 'todo' }];
+    const next = (extra = {}, now = {}) => nextMove({ ticket: 'AB-1', phase: 'execute', steps, ...extra }, now);
+    assert.equal(next().why, 'approve step 01 — One and build step 02 — Two: its gate waits on your approval alone; commit it first; `/flow:execute AB-1 01` shows the gate again');
+    assert.equal(next({ commit: 'at-end' }).why, 'approve step 01 — One and build step 02 — Two: its gate waits on your approval alone; `/flow:execute AB-1 01` shows the gate again');
+    assert.equal(next({ steps: steps.slice(0, 1) }).why, 'approve step 01 — One: its gate waits on your approval alone; commit it first; `/flow:execute AB-1 01` shows the gate again');
+    assert.equal(next({}, { gateMoved: true }).why, 'continue step 01 — One (in progress; the code changed since its gate was shown)');
+    assert.equal(next({}, { gateMoved: true }).skill, '/flow:execute');
+});

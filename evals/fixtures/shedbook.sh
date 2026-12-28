@@ -36,6 +36,39 @@ shedbook_ticket() {
     $state phase explore > /dev/null
 }
 
+# shedbook_planned [with-gates]: SHED-87 planned in two steps and not yet built, as
+# /flow:plan leaves it before the developer approves: the decision, the plan with its
+# criteria table, the two step specs, the baseline runs and what the reports print before
+# the ticket, and the steps mirrored into the state. The specs' Gate sections, which the
+# built fixture carries, are emptied (nothing was built yet) unless `with-gates` keeps
+# them for shedbook_built.
+shedbook_planned() {
+    local state="node $FLOW/scripts/state.js SHED-87" proof="node $FLOW/scripts/run_proof.js SHED-87"
+    local built="$SHEDBOOK/built" on="--data data/sample --today 2026-11-16"
+    local file today
+    today="$(date +%F)"
+
+    shedbook_ticket explore
+    for file in decisions.md plan.md steps/01-grace-rule.md steps/02-overdue-fee.md; do
+        sed "s/{{today}}/$today/g" "$built/$file" > ".specs/SHED-87/$file"
+    done
+    if [ "${1:-}" != with-gates ]; then
+        for file in .specs/SHED-87/steps/0*.md; do
+            sed '/^## Gate$/q' "$file" > "$file.plan" && mv "$file.plan" "$file"
+        done
+    fi
+    {
+        $proof plan --label "baseline: all tests" --cmd "node --test test/*.test.js"
+        $proof plan --label "baseline: lint" --cmd "node scripts/lint.js"
+        $proof plan --label "before: the overdue list" --cmd "node bin/shedbook.js report overdue $on"
+        $proof plan --label "before: the daily sheet" --cmd "node bin/shedbook.js report daily $on"
+        $state phase plan
+        $state set proof_definition "Per step: its test files and a command on data/sample, red first; all tests and the lint as guards"
+        $state add-step 01 "Grace period in the fee rule, the setting and the daily sheet"
+        $state add-step 02 "Late fee on the overdue list"
+    } > /dev/null
+}
+
 # shedbook_built <built|verified>: SHED-87 planned in two steps, built on its branch and
 # committed in one commit (the project's policy), every state change and proof run made
 # by the version under test: the plan's baseline and what the reports printed before the
@@ -55,19 +88,8 @@ shedbook_built() {
     local cmd file today
     today="$(date +%F)"
 
-    shedbook_ticket explore
-    for file in decisions.md plan.md steps/01-grace-rule.md steps/02-overdue-fee.md; do
-        sed "s/{{today}}/$today/g" "$built/$file" > ".specs/SHED-87/$file"
-    done
+    shedbook_planned with-gates
     {
-        $proof plan --label "baseline: all tests" --cmd "$all"
-        $proof plan --label "baseline: lint" --cmd "$lint"
-        $proof plan --label "before: the overdue list" --cmd "node bin/shedbook.js report overdue $on"
-        $proof plan --label "before: the daily sheet" --cmd "node bin/shedbook.js report daily $on"
-        $state phase plan
-        $state set proof_definition "Per step: its test files and a command on data/sample, red first; all tests and the lint as guards"
-        $state add-step 01 "Grace period in the fee rule, the setting and the daily sheet"
-        $state add-step 02 "Late fee on the overdue list"
         $state phase execute
         git switch -q -c SHED-87-grace-period
 

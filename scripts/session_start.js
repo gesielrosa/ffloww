@@ -19,8 +19,9 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseState, nextMove } = require('./state');
+const { parseState, nextMove, live } = require('./state');
 const { needsUpgrade } = require('./upgrade');
+const { snapshot } = require('./lib/snapshot');
 
 const MAX_TICKETS = 5;
 
@@ -37,7 +38,9 @@ function activeTickets(root) {
             if (f.phase === 'done') continue;
             const done = f.steps.filter((s) => s.status === 'done').length;
             const current = f.steps.find((s) => s.id === f.current_step);
-            const next = nextMove(f);
+            // A step at its gate is approved by the next command only while the code is the one
+            // the gate showed, so that line is read against the working tree (one snapshot, only then).
+            const next = nextMove(f, live(f, () => snapshot(root)));
             const parts = [`${f.ticket || name} — ${f.title || name}`, `phase ${f.phase}`];
             if (f.steps.length) parts.push(`steps ${done}/${f.steps.length} done`);
             if (current) parts.push(`current ${current.id} (${current.status})`);

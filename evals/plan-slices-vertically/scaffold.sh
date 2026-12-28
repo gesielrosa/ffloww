@@ -472,5 +472,7 @@ cat > '.specs/INV-42/steps/_TEMPLATE.md' <<'FIXTURE_21'
 
 <!-- Human decision: approved / changes requested / regress. Who + when. -->
 FIXTURE_21
+source "$(dirname "${BASH_SOURCE[0]}")/../fixtures/profile.sh"
+profile_set "Plan review" off
 git add -A
 git -c user.name=fixture -c user.email=fixture@example.com commit -q -m "invoice-tool 1.3.0 with INV-42 explored"

@@ -178,7 +178,7 @@ function check(event) {
     }
     if (where.rel === 'state.md') {
         return `ffloww guard: state.md changes only through the flow's state script: ${stateCommand()} ` +
-            '(show | diff | fresh | phase | set | add-step | remove-step | step | log). It validates transitions and writes the navigation log.';
+            '(show | diff | fresh | phase | set | add-step | remove-step | step | gate | log). It validates transitions and writes the navigation log.';
     }
 
     const isStep = /^steps\/[^/]+\.md$/.test(where.rel) && path.basename(where.rel) !== '_TEMPLATE.md';

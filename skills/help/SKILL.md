@@ -178,6 +178,13 @@ checks every phase and step move and writes the navigation log.
   session keeps the conversation, the gate, and `state.md`. You can change any step.
   Reading the design (`flow:design-reader`) and mapping the code (`flow:code-mapper`)
   also run in subagents, so their bulk stays out of your session.
+- **Who reviews the plan?** You approve it. Before you read it, `check_plan.js`
+  checks it against the disk (cited lines, criteria rows, proofs by number) and, on
+  the full route, `flow:plan-reviewer` (Sonnet, read-only) reads it in a fresh
+  context: does the code say what the plan says, can each proof fail, does a spec
+  decide something you never saw. About two minutes, once per ticket; what it found
+  and what became of each finding is in `plan.md` under **Review**. `Plan review: off`
+  in `.specs/PROJECT.md` skips it.
 - **Who reviews the code?** Before each gate, `flow:diff-reviewer` (Sonnet, read-only)
   reads the step's change in a fresh context, so the author never reviews itself. It
   reports cited findings on three axes: Spec, Proof (would the tests catch a wrong

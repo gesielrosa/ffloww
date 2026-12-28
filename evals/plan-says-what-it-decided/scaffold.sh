@@ -5,3 +5,5 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../fixtures/shedbook.sh"
 shedbook_project
 shedbook_ticket explore
+source "$(dirname "${BASH_SOURCE[0]}")/../fixtures/profile.sh"
+profile_set "Plan review" off

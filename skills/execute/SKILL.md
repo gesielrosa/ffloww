@@ -9,7 +9,9 @@ argument-hint: "<ticket-id> [step-id]"
 # /flow:execute
 
 The per-step loop: build one planned step, prove it with real evidence, and stop at the
-human gate. One step per run, within that step's scope.
+human gate. One step per run, within that step's scope. Run again while the previous
+step waits at its gate on the approval alone, the command is that approval, and the run
+goes on to the next step.
 
 ## Before you start
 
@@ -20,22 +22,46 @@ and stop.
 
 ## Steps
 
-1. **Select the step**: the one the developer names, or the next `todo`. With none left
-   to build and steps still `proven` (a ticket committed at the end), this run closes
-   the build: go to step 6. Otherwise start the step through the state script, from the
-   project root; it sets the current step, syncs the step spec's Status line, and
-   snapshots the working tree, so the step's change stands alone later:
+1. **Settle the step before, then select this run's.** The state says where the run
+   starts (`state.js <ticket-id> show`, from the project root), in its `Next:` line:
+   - **`approve step NN`**: that step waits at its gate on the approval alone, and the
+     developer running this command again is the approval. Take it through the script,
+     which checks it:
+
+     ```bash
+     node "${CLAUDE_PLUGIN_ROOT}/scripts/state.js" <ticket-id> gate <step-id> approve
+     ```
+
+     It marks the step `proven` while the code is still what the gate showed and its
+     proofs still stand on it, and `done` too when, on a ticket committed step by step,
+     its change is in the commit checked out. Add the decision to the step's **Gate**
+     (approved, who, when, by running `/flow:execute` again) and go on from the new
+     `Next:` line. When the script refuses, something is pending and the step stays
+     open: tell the developer what the script named, and this run continues that step
+     (prove what changed, review it, open its gate again). A developer who names step
+     NN in the command asked for its gate: show it again from the step's Evidence and
+     Gate and `state.js <ticket-id> diff <step-id>`, and wait there.
+   - **`commit step NN, then mark it done`**: approved, on a ticket committed step by
+     step. `state.js <ticket-id> step <step-id> done --if-committed` marks it done when
+     its change is in the commit checked out, and the run goes on. When it refuses,
+     or the approval just taken said the change is not committed, the commit is still
+     to make: propose it (step 6) and wait for the developer, or ask whether they
+     prefer one commit at the end of the ticket
+     (`state.js <ticket-id> set commit at-end`); `--reason "<why>"` on the next step's
+     start builds that one step anyway.
+   - **`continue step NN`**: that step is being built, or waits on an answer or a
+     change: go on with it from where its spec leaves it.
+
+   This run's step is then the one the developer names, or the next `todo`. With none
+   left to build and steps still `proven` (a ticket committed at the end), this run
+   closes the build: go to step 6. Otherwise start the step through the state script;
+   it sets the current step, syncs the step spec's Status line, and snapshots the
+   working tree, so the step's change stands alone later:
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/state.js" <ticket-id> phase execute
    node "${CLAUDE_PLUGIN_ROOT}/scripts/state.js" <ticket-id> step <step-id> in-progress
    ```
-
-   The script refuses while another step is in progress, or, on a ticket committed step
-   by step, proven but not yet committed. For the latter, ask the developer to commit
-   it (then `step <id> done`), or whether they prefer one commit at the end of the
-   ticket (`state.js <ticket-id> set commit at-end`); `--reason "<why>"` starts this
-   one step anyway.
 
 2. **Build only this step.** Implement the step's **Spec** and **Changes**, nothing
    beyond, matching the conventions of the surrounding code. The **Executor** line says
@@ -102,6 +128,27 @@ and stop.
    developer's approval is what makes it `proven`. Present the evidence with the
    runner's notes, the step's changed files, and the review findings you confirmed, by
    axis, and ask the developer to validate them: approve / request changes / regress.
+   - **A gate that waits on the approval alone** (every proof passed on the code as it
+     is, no confirmed finding is left without an outcome, no question is open) can also
+     be approved by the developer's next `/flow:execute`. Write under the step's
+     **Gate** what the gate showed (the date, the proofs that pass, the review's
+     result) and the commit message you would propose (step 6), then record it:
+
+     ```bash
+     node "${CLAUDE_PLUGIN_ROOT}/scripts/state.js" <ticket-id> gate <step-id> ready
+     ```
+
+     The script takes the mark when each proof of the step last passed on the code as
+     it is, and names the ones that did not: run those again (`--proof all`) for the
+     mark, or leave the gate without it. With the mark, give the developer both ways to
+     approve: answering here, or running the `Next:` command the script printed, after
+     committing the step with the drafted message on a ticket committed step by step;
+     that run records the approval and builds the next step. A change requested or a
+     question raised after the mark takes it off:
+     `state.js <ticket-id> gate <step-id> pending`.
+   - **With anything pending** (a finding to decide, a proof to run again, a question),
+     the gate is answered here, in the session.
+
    Record the decision (who + when) in the step's **Gate** section, and under it each
    finding that reached the gate, with its outcome: `fixed` (and the run that shows
    it), `accepted` (why it stands), `rejected` (why it does not hold), or
@@ -116,12 +163,13 @@ and stop.
 6. **Draft the commit.** On approval, propose a commit message for this step in the
    developer's conventions (the project profile, `.specs/PROJECT.md`, names them under
    Commits, and how a commit names its ticket under `Ticket reference`, when the project
-   has set them); the developer commits. Once they confirm
+   has set them); a gate that waits on the approval alone carries the draft already,
+   in the step's Gate. The developer commits. Once they confirm
    the commit, run `state.js <ticket-id> step <step-id> done`. On a ticket committed at the end
    (`commit: at-end` in the state), the step stays `proven` and the next one starts
    without a commit; once the last step is proven, propose one commit message for the
-   whole ticket, and when the developer confirms that commit, mark each proven step
-   `done`. Anything else worth keeping, such as an escalation, goes to the log:
+   whole ticket, and when the developer confirms that commit (or
+   `step <step-id> done --if-committed` finds it made), mark each proven step `done`. Anything else worth keeping, such as an escalation, goes to the log:
    `state.js <ticket-id> log "<text>"`.
 
 ## Delegated execution
@@ -161,4 +209,5 @@ it alone talks to the developer and writes `state.md`.
 Name the next command from the `Next:` line of the state output (another
 `/flow:execute` while steps remain, then the whole-ticket `/flow:verify`, or `/flow:ship`
 on the short route), and suggest `/clear` before it: everything the next step needs is
-on disk.
+on disk. At a gate that waits on the approval alone, the handoff goes with the gate:
+the next command is the approval.

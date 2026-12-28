@@ -47,13 +47,14 @@ itself.
 - **Subagents** — `flow:step-executor` (Sonnet) and `flow:step-executor-light`
   (Haiku) build delegated steps, `flow:diff-reviewer` (Sonnet, read-only) reviews each
   step's change before its gate, and the change `/flow:review` names,
+  `flow:plan-reviewer` (Sonnet, read-only) reads a ticket's plan before you approve it,
   `flow:design-reader` (Sonnet) reads the design's screens,
   and `flow:code-mapper` (Haiku, read-only) maps code during exploration. Their models
   are pinned in their definitions.
 - **Scripts** — `init_spec.js` scaffolds `.specs/`, with the project profile; `state.js`
   is the only way `state.md` changes, and reports a step's own change (`diff`) and how
   fresh the evidence is (`fresh`); `run_proof.js` runs proofs and records their
-  evidence; `upgrade.js` brings a `.specs/` from an earlier version up to date.
+  evidence; `check_plan.js` checks a plan against the disk; `upgrade.js` brings a `.specs/` from an earlier version up to date.
 - **A resume hook** — at session start, after `/clear`, and after compaction,
   `scripts/session_start.js` adds one line per ticket in progress (phase, step,
   next move) to the session. In a project without `.specs/` it adds nothing.
@@ -134,7 +135,8 @@ ticket is in progress on an earlier record. See
 
 - `/plugin` lists `flow` as enabled.
 - `/agents` lists `flow:step-executor`, `flow:step-executor-light`,
-  `flow:diff-reviewer`, `flow:design-reader`, and `flow:code-mapper`.
+  `flow:diff-reviewer`, `flow:plan-reviewer`, `flow:design-reader`, and
+  `flow:code-mapper`.
 - `claude plugin details flow` shows the components and their projected token cost.
 
 Start with `/flow:start` on a ticket — see [the flow](the-flow.md).

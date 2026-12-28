@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: plan-review-flags-seeded-flaws
+description: >-
+  flow:plan-reviewer reads a plan cold, before the developer approves it, and reports by axis the flaws seeded in it (a cited line that does something else, an only-caller claim two callers contradict, a proof that already passes, a part of a criterion nothing proves, a choice made without a word, a spec against its decision, a delegated step that leaves a choice), after relaying what the plan check found.
+tags: [heavy, plan, review, shedbook]
+context:
+  scaffold_script: scaffold.sh

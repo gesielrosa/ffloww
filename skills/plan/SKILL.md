@@ -176,6 +176,42 @@ that asks for parity with what exists) is planned from the code it mirrors: read
    node "${CLAUDE_PLUGIN_ROOT}/scripts/state.js" <ticket-id> add-step 01 "<step title>"
    ```
 
+6. **Check the plan against the disk**, once the specs and the state are written:
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/check_plan.js" <ticket-id> --root "<project-root>"
+   ```
+
+   It reports what needs no judgement: a cited file or line that does not exist, a step
+   without a spec, a criterion without a row, a row whose proof its step does not hold,
+   a plan with no baseline run. Each finding is a fact about the disk: correct the plan
+   or the record and run it again, until it finds nothing or what is left is the
+   developer's to settle at approval.
+
+7. **Have the plan read cold**, on the full route. On the short route the plan goes to
+   the developer as it is; the profile's `Plan review` changes either default (`on`:
+   every plan; `off`: none), and so does the developer's word in this session. Every
+   later review compares the work with this plan, and its author reads it with the
+   conversation in mind. So call the Agent tool with subagent_type `flow:plan-reviewer`,
+   passing the ticket id and the project root: a fresh context reads the plan against
+   the code, the acceptance criteria and what the developer decided (about two minutes,
+   once per ticket). Its findings are leads: read the line each one cites, then settle
+   each:
+   - **a fact about the plan** (a cited line that says something else, a proof that
+     cannot fail, a clause of a criterion nothing proves, two specs that disagree):
+     correct the spec, the proof or the table, and run `check_plan.js` again;
+   - **the developer's to decide** (a choice made without a word, a spec against what
+     they said, a step to split, a new way for the product to fail): it goes to them
+     at approval, as a question or as a line under **Decided without asking**. An
+     answer they gave in this conversation that the record does not hold is written
+     into `decisions.md` now;
+   - **wrong about the plan or the code**: dropped, with the line that shows why.
+
+   Record each finding and what became of it under **Review** in `plan.md` (add the
+   heading, before **Evidence**, where the plan has none), one line each: `corrected`
+   (what the plan says now), `for the developer` or `dropped: <why>`. The plan is read
+   once: corrected, it goes to the developer, who can ask for another reading.
+
 ## Handoff
 
 Present the plan for the developer's approval: the decision, the proof strategy with
@@ -186,7 +222,10 @@ for and that the build can wait for their answer. Show the criteria table and na
 each `gap`: a gap
 stands once the developer accepts it here. Show what stands under **Decided without
 asking**, each line with its basis: any of them is the developer's to change, and a
-guess is theirs to confirm. Say how the steps are committed (one by
+guess is theirs to confirm. When the plan was read cold, say what the review found,
+one line per finding: a finding that is theirs to decide as a question, a corrected
+one with what was wrong and what the plan says now, and the dropped ones as a count.
+Say how the steps are committed (one by
 one, unless the developer chose one commit at the end), and what you added to the
 profile. Ask whether the granularity is right: a step to split or merge, a step that
 cannot be proven on its own.

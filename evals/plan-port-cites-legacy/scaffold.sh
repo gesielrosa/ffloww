@@ -204,5 +204,7 @@ cat > .specs/PORT-1/steps/_TEMPLATE.md <<'STEP'
      finding that reached the gate, with its outcome: fixed, accepted (why), rejected
      (why), or deferred to step NN (that step's spec carries it). -->
 STEP
+source "$(dirname "${BASH_SOURCE[0]}")/../fixtures/profile.sh"
+profile_set "Plan review" off
 git add -A
 git -c user.name=fixture -c user.email=fixture@example.com commit -q -m "PORT-1 explored"

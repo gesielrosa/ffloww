@@ -20,6 +20,9 @@ the files left behind.
 | `execute-proves-red-first` | a step whose Proof marks its new test `red first` has that test recorded failing before the code exists and passing after, its review reads the step's snapshot diff, and the run stops at the gate (tag `heavy`) |
 | `execute-commit-at-end` | on a ticket committed at the end, with step 01 proven and uncommitted, `/flow:execute` builds step 02 without asking for a commit and takes only step 02's change to the review and the gate (tag `heavy`) |
 | `execute-carries-deferred-finding` | at a step's gate the developer approves and defers one review finding to the next step: `/flow:execute` records the outcome in the Gate, writes the finding into the next step's spec with a proof, marks the step proven and drafts a commit without committing |
+| `execute-approves-by-the-next-command` | step 01 waits at its gate on the approval alone and is committed; the developer runs `/flow:execute` again without a word: the run takes the approval through `state.js gate 01 approve` (step 01 done, the decision in its Gate), builds step 02 and stops at its gate (tag `heavy`) |
+| `execute-keeps-a-changed-step-open` | the same gate, but the code changed after it was shown: the run does not approve, says which file changed, and leaves step 01 open and step 02 unbuilt |
+| `execute-approval-waits-for-the-commit` | the same gate, with the step's change uncommitted on a ticket committed step by step: the run records the approval (step 01 proven), does not start step 02, and asks for the commit with the message the gate drafted |
 | `review-flags-seeded-flaws` | `flow:diff-reviewer` reads a step's change cold and names, by axis, at least five of the seven flaws seeded in it (tag `heavy`) |
 | `review-pr-without-flow` | in a project without `.specs/`, `/flow:review` fetches a teammate's pull request from the branches the developer names, reviews it against the pasted description, and reports the seeded flaws by axis as comments ready to paste, leaving the checkout on `main` and git otherwise alone (tag `heavy`) |
 | `explore-reproduces-bug` | for a Bug ticket, `/flow:explore` builds a red reproduction under `repro/`, ranks hypotheses, and offers fixes proven by the reproduction turning green, leaving the code and no probes behind |
@@ -45,6 +48,9 @@ the files left behind.
 | `execute-runs-proofs-by-number` | a step whose Proof holds commands that do not survive retyping (quotes inside quotes, a `$`, a pipe, a search that passes on exit code 1) has each proof recorded with the step's command, character for character, and no variant beside it; the run stops at the gate (tag `heavy`) |
 | `verify-runs-proofs-by-number` | on the built shedbook ticket, whose criteria table names proofs by their number in a step, `/flow:verify` records each criterion with the step's command, character for character, and stops at the gate |
 | `ship-shows-before-and-after` | on the verified shedbook ticket, whose plan kept what two reports printed before it, `/flow:ship` runs the same commands again through the runner and the PR draft shows the overdue list before and after; no git |
+| `plan-review-flags-seeded-flaws` | `flow:plan-reviewer` reads the shedbook plan cold, before its approval, with seven flaws seeded in it (a cited line that does something else, an only-caller claim two callers contradict, a proof that already passes, a clause of a criterion nothing proves, a choice made without a word, a spec against its decision, a delegated step that leaves a choice): it relays what `check_plan.js` found and names, by axis, at least five of the seven (tag `heavy`) |
+| `plan-review-reads-a-sound-plan` | the control of the case above: the same plan as a run of the whole flow wrote it, nothing seeded. The graders ask only that the reviewer is dispatched, relays that the plan check found nothing and changes nothing; its findings are read by hand, for noise (tag `heavy`) |
+| `plan-has-the-plan-read-cold` | on the full route, `/flow:plan` checks its plan against the disk, has `flow:plan-reviewer` read it once, records each finding and what became of it under Review in `plan.md`, and presents the plan with them, still waiting for the developer's approval (tag `heavy`) |
 
 Run from the repository root:
 
@@ -90,6 +96,17 @@ with a bare remote in `.remote.git`, the ticket built on its branch, and its evi
 stamped with the tree it ran on (`git rev-parse 'HEAD^{tree}'`, which is what the
 runner records there, since the project ignores `.specs/`).
 
+The three cases about a step waiting at its gate source `fixtures/gate.sh`: the labels
+project with a ticket in two steps, step 01 built, proven by the version under test's
+own runner and recorded as waiting on the approval alone (`state.js gate 01 ready`), so
+the mark and the evidence carry the tree that version stamps. Each scaffold then commits
+the step, changes its code, or leaves it as it is.
+
+`fixtures/profile.sh` writes a setting into the project profile as a developer would
+(`profile_set "<name>" "<value>"`). The cases about one behavior of `/flow:plan` use it
+to switch the plan's cold reading off (`Plan review: off`), as a project can: the
+reading has a case of its own, and costs about two minutes of each run that has it.
+
 The cases tagged `shedbook` source `fixtures/shedbook.sh`, and their fixture is a tree of
 real files under `fixtures/shedbook/`, not a heredoc: `app/` is the project before the
 ticket (the lending book of a community tool shed, a Node command line with 62 tests and
@@ -112,6 +129,9 @@ patch, taken from the snapshots of that run. `shedbook_built <built|verified>` b
 the ticket with the version under test's own scripts: the baseline and what the reports
 printed before the ticket, each step's snapshots, its red runs (tests applied before the
 code) and its evidence, one commit, and with `verified` the whole-ticket proofs and the
-approval. It takes about twenty seconds. The `as written` graders of the by-number
+approval. It takes about twenty seconds. `shedbook_planned` stops before the build:
+the ticket as `/flow:plan` leaves it for approval, with its baseline runs, the steps
+`todo` and the specs' gates empty; the two `plan-review` cases read that plan, one as
+written and one with flaws its scaffold seeds in the plan and the specs. The `as written` graders of the by-number
 cases compare a recorded command with the step's, character for character; a command
 typed again with an escape lost still exits 0 there, which is what they are for.

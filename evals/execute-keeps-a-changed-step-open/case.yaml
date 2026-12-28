@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: execute-keeps-a-changed-step-open
+description: >-
+  Step 01 was recorded as waiting on the approval alone, and its code changed afterwards. The developer runs /flow:execute again: the run does not take the command as the approval, tells them the code changed since the gate was shown, and leaves step 01 open and step 02 unbuilt.
+tags: [execute, gate]
+context:
+  scaffold_script: scaffold.sh

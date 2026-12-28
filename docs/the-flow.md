@@ -173,6 +173,24 @@ The convergent phase. You architect, it types.
 - Marks who builds each step: `delegate` (a subagent on Sonnet; the spec must need no
   decision), `delegate-light` (a lighter subagent on Haiku, for mechanical steps), or
   `inline` (the main session). You can change any of them.
+- **Checks the plan against the disk.** `check_plan.js` reports what needs no judgement:
+  a cited file or line that does not exist, a step without a spec, an acceptance
+  criterion without a row, a row whose proof its step does not hold, a plan with no
+  baseline run. The plan corrects those before you read it.
+- **Has the plan read cold**, on the full route. Every later review compares the work
+  with the plan, so what is wrong in it passes all of them, and its author reads it with
+  the conversation in mind. `flow:plan-reviewer` (Sonnet, read-only) reads it in a fresh
+  context, once, in about two minutes, on four axes kept apart: **Claims** (does the
+  code say what the plan says it does: each cited line opened, each "only" searched in
+  the whole repository, a behavior nobody ran settled by a probe), **Criteria** (is
+  each clause of each acceptance criterion shown by a proof that can fail),
+  **Decisions** (a choice a spec makes that you never saw, a spec against what you
+  said) and **Steps** (a delegated step that leaves its builder a choice, a step that
+  cannot stand alone). Its findings are leads: the main session reads each cited line,
+  corrects what is a fact about the plan, brings you what is yours to decide, and
+  records every finding and what became of it under **Review** in `plan.md`. It
+  reports; approving the plan stays yours. `Plan review` in the profile switches it
+  `off`, or `on` for the short route too.
 
 ## 5. Execute — `/flow:execute`
 
@@ -206,6 +224,15 @@ Builds one step, proves it, and stops at the human gate.
   leaves the gate with an outcome, written in the step's Gate: fixed, accepted,
   rejected, or deferred to a later step, whose spec then carries it as a check of its
   own.
+- **Approving by going on:** when a gate waits on your approval alone (every proof
+  passed on the code as it is, no finding left to decide, no question open), the
+  session records that with the commit message it would propose, and your next
+  `/flow:execute <ticket-id>` is the approval: it marks the step `proven`, `done` too
+  when you have committed it, and builds the next step. The state script checks it:
+  if the code changed since the gate was shown, or a proof no longer stands on it, the
+  step stays open and the run continues it. `/flow:execute <ticket-id> <step-id>`
+  shows the gate again instead. With anything pending, you answer in the session, as
+  before.
 - On approval it **suggests a commit message** — it never commits. You commit your
   way; then the step is `done`. With `commit: at-end`, the step stays `proven`, the
   next one starts, and after the last gate it suggests one message for the whole
