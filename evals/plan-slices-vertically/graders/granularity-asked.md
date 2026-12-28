@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'split|merge|granularity'
+pattern: 'split|merge|granularity|right size|too (big|small|large|coarse|fine)'
 flags: i
 ---
 
