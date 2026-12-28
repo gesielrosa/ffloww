@@ -15,6 +15,18 @@
  *     the ticket's plan.md, where the baseline runs go — with the exact command, its
  *     exit code, the duration, the log path, and the last lines of output.
  *
+ * A step's proof runs by its number: --proof <n> takes the command from the Proof
+ * section of the step spec (lib/proofs.js), with the exit code it says passes, so the
+ * command that runs is the one the plan wrote and never a copy typed into a shell, where
+ * quoting can change it. --proof all runs them in order (with --red, the ones marked
+ * "red first"), --list prints them, and the target `ticket` takes a step's proof as
+ * --proof <step-id>:<n>. --cmd runs a command given here: a baseline, a whole-ticket
+ * run no step holds, a check made for the occasion.
+ *
+ * What a command prints before a ticket and after it is kept the same way: the plan
+ * records a baseline run labelled "before: <what>", and --after <what|all> runs that
+ * entry's command again, as recorded, into verification.md as "after: <what>".
+ *
  * The evidence is written by this script, not by the assistant, so it cannot be
  * paraphrased or invented. It records the exit code; it never grades the result.
  * Secrets are masked before anything is written (lib/redact.js), since recorded
@@ -31,16 +43,24 @@
  * later reader can tell whether the code changed after it was proven.
  *
  * Usage:
+ *   node run_proof.js <ticket-id> <step-id> --proof <n|all> [--red]
+ *   node run_proof.js <ticket-id> <step-id> --list
+ *   node run_proof.js <ticket-id> ticket --proof <step-id>:<n> [--label <text>]
+ *   node run_proof.js <ticket-id> ticket --after <what|all>
  *   node run_proof.js <ticket-id> <step-id|ticket|plan> --cmd "<command>" [--expect <code>] [--red]
- *                     [--label <text>] [--root <dir>] [--tail <n>] [--timeout <seconds>]
+ *   every run also takes [--label <text>] [--root <dir>] [--tail <n>] [--timeout <seconds>]
  *
  * Examples:
- *   node run_proof.js AB-1234 02 --cmd "pnpm test -- export"
- *   node run_proof.js AB-1234 02 --red --cmd "pnpm test -- export"
+ *   node run_proof.js AB-1234 02 --list
+ *   node run_proof.js AB-1234 02 --red --proof all
+ *   node run_proof.js AB-1234 02 --proof all
+ *   node run_proof.js AB-1234 02 --proof 2
+ *   node run_proof.js AB-1234 ticket --label "AC 2: exports a CSV" --proof 02:1
+ *   node run_proof.js AB-1234 ticket --label "guard: the whole suite" --cmd "pnpm test"
  *   node run_proof.js AB-1234 02 --expect 1 --cmd "grep -rn legacyExport src/"
- *   node run_proof.js AB-1234 02 --cmd "npm run lint && npm test" --root /path/to/project --tail 60
- *   node run_proof.js AB-1234 ticket --label "AC 2: exports a CSV" --cmd "pnpm test -- csv"
  *   node run_proof.js AB-1234 plan --label "baseline: lint" --cmd "npm run lint"
+ *   node run_proof.js AB-1234 plan --label "before: the overdue list" --cmd "node bin/shed.js report overdue"
+ *   node run_proof.js AB-1234 ticket --after all
  *
  * Exits 0 once the evidence is recorded, whatever the proof's exit code (it prints
  * it); exits 1 only when it cannot run the command or record the evidence.
@@ -48,13 +68,16 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { headings, runHeading } = require('./lib/markdown');
+const { headings, runHeading, runEntries } = require('./lib/markdown');
 const { redact } = require('./lib/redact');
 const { snapshot, head } = require('./lib/snapshot');
 const { pickShell, execute } = require('./lib/shell');
 const { ticketId } = require('./lib/ticket');
+const { proofs } = require('./lib/proofs');
 
 const DEFAULT_TAIL = 40;
+// Lines shown on the console for each proof when several run in one call.
+const SEVERAL_TAIL = 12;
 
 /** UTC timestamp for the evidence entry, e.g. 2026-10-23T18:42:10Z. */
 function isoStamp(date) {
@@ -245,7 +268,7 @@ function appendEvidence(specFile, entryLines) {
 }
 
 /** Run the proof, save the log, append the evidence entry. Resolves to the run summary. */
-async function runProof({ ticket, target, cmd, label, root, tail, timeout, expect = null, red = false, shell = pickShell() }) {
+async function runProof({ ticket, target, cmd, label, root, tail, timeout, expect = null, red = false, shell = pickShell(), source = null }) {
     const ticketDir = path.resolve(root, '.specs', ticket);
     if (!fs.existsSync(ticketDir)) throw new Error(`${path.join('.specs', ticket)} not found — run /flow:start first`);
 
@@ -329,6 +352,9 @@ async function runProof({ ticket, target, cmd, label, root, tail, timeout, expec
         `- Exit code: ${exit}`,
         ...(expected ? [`- Expected: ${expected.text}`] : []),
         ...notes.map((note) => `- Note: ${note.text}`),
+        // Where the command came from, when it was not typed for this run. It follows the
+        // result, so a reader of "Command" then "Exit code" finds them as before.
+        ...(source ? [`- Proof: ${source.n}, from ${source.spec}`] : []),
         `- Duration: ${seconds}s`,
         ...(tree ? [`- Tree: ${inlineCode(tree)}${commit ? ` (HEAD ${inlineCode(commit)})` : ''}`] : []),
         `- Log: ${inlineCode(logRel)} (${plural(lines.length, 'line')})`,
@@ -340,14 +366,95 @@ async function runProof({ ticket, target, cmd, label, root, tail, timeout, expec
     ];
     appendEvidence(found.file, entry);
 
-    return { specFile: found.file, logFile, exit, expected, notes, seconds, tree, treeSeconds, total: lines.length, excerpt, command: shown.text, redacted };
+    return { specFile: found.file, logFile, exit, expected, notes, seconds, tree, treeSeconds, total: lines.length, excerpt, command: shown.text, redacted, source };
+}
+
+/**
+ * The proofs a --proof value names: { spec, list }, where spec is the step spec's path
+ * inside the ticket folder and list the proofs to run. Throws with the reason when the
+ * value names none.
+ */
+function selectProofs({ ticket, target, proof, root, red }) {
+    const ticketDir = path.resolve(root, '.specs', ticket);
+    if (!fs.existsSync(ticketDir)) throw new Error(`${path.join('.specs', ticket)} not found — run /flow:start first`);
+    if (target === 'plan') throw new Error('the plan has no Proof section: a baseline runs with --cmd');
+
+    const parts = String(proof).split(':');
+    if (parts.length > 2 || parts.some((part) => part.trim() === '')) throw new Error('--proof takes a number, "all", or <step-id>:<n> for the target ticket');
+    const [step, which] = parts.length === 2 ? parts : [target, parts[0]];
+    if (target === 'ticket' && parts.length === 1) throw new Error('for the target ticket, name the step too: --proof <step-id>:<n>');
+    if (target !== 'ticket' && step !== target) throw new Error(`step ${target} runs its own proofs: --proof <n> (a whole-ticket entry takes --proof ${step}:${which} with the target ticket)`);
+    if (/[\\/]/.test(step)) throw new Error('step id must not contain path separators');
+
+    const found = findStepFile(path.join(ticketDir, 'steps'), step);
+    if (found.error) throw new Error(found.error);
+    const spec = path.relative(ticketDir, found.file).split(path.sep).join('/');
+    const all = proofs(fs.readFileSync(found.file, 'utf8'));
+    if (all.length === 0) {
+        throw new Error(`no command in the Proof section of ${spec}: a proof is a list item that starts with its command in backticks, or a line of a code block (--cmd runs one given here)`);
+    }
+
+    if (which === 'all') {
+        if (target === 'ticket') throw new Error(`a whole-ticket entry is one proof: --proof ${step}:<n> (1 to ${all.length})`);
+        const list = red ? all.filter((p) => p.red) : all;
+        if (list.length === 0) throw new Error(`no proof of ${spec} is marked "red first"`);
+        return { spec, list };
+    }
+    const n = Number(which);
+    if (!Number.isInteger(n) || n < 1 || n > all.length) throw new Error(`${spec} has ${plural(all.length, 'proof')}: --proof takes 1 to ${all.length}, or all`);
+    return { spec, list: [all[n - 1]] };
+}
+
+/** The text an entry's "- Command:" line holds, undoing inlineCode(); null when it has none. */
+function recordedCommand(entry) {
+    const line = entry.split('\n').find((l) => l.startsWith('- Command: '));
+    const span = line && line.slice('- Command: '.length).match(/^(`+)([\s\S]*)\1$/);
+    if (!span) return null;
+    const code = span[2];
+    return /^ `|` $/.test(code) ? code.slice(1, -1) : code;
+}
+
+/**
+ * The "before: <what>" runs the plan recorded, for --after: [{ what, cmd }]. `which` is
+ * one of their names, or "all". Throws with the reason when there is none to run.
+ */
+function selectBefore({ ticket, which, root }) {
+    const ticketDir = path.resolve(root, '.specs', ticket);
+    if (!fs.existsSync(ticketDir)) throw new Error(`${path.join('.specs', ticket)} not found — run /flow:start first`);
+    const plan = planFile(ticketDir);
+    if (plan.error) throw new Error(plan.error);
+    // The last run of each name stands: a baseline taken again replaces the earlier one.
+    const byName = new Map();
+    for (const entry of runEntries(fs.readFileSync(plan.file, 'utf8'))) {
+        const heading = entry.split('\n')[0].match(/^### Run \S+Z — before: (.+)$/);
+        if (heading) byName.set(heading[1].trim().toLowerCase(), { what: heading[1].trim(), entry });
+    }
+    if (byName.size === 0) throw new Error('plan.md holds no run labelled "before: <what>": the plan records one with --label "before: <what>" on the untouched tree');
+    const wanted = String(which).trim().toLowerCase();
+    const chosen = wanted === 'all' ? [...byName.values()] : [byName.get(wanted)].filter(Boolean);
+    if (chosen.length === 0) throw new Error(`plan.md holds no run labelled "before: ${which}"; it holds: ${[...byName.values()].map((b) => `"${b.what}"`).join(', ')}`);
+    return chosen.map(({ what, entry }) => {
+        const cmd = recordedCommand(entry);
+        if (cmd === null) throw new Error(`the "before: ${what}" run in plan.md has no command to run again`);
+        if (/^- Redacted: /m.test(entry) && /\[REDACTED/.test(cmd)) throw new Error(`the "before: ${what}" run had a secret masked in its command, so it cannot run again from the record: run it with --cmd and --label "after: ${what}"`);
+        return { what, cmd };
+    });
+}
+
+/** One line for a proof in a listing: its number, its command and its marks. */
+function listed(proof) {
+    const marked = [...(proof.red ? ['red first'] : []), ...(proof.expect !== null ? [`expect ${proof.expect}`] : [])];
+    return `  ${proof.n}. ${proof.cmd.split('\n').join('\n     ')}${marked.length ? `   [${marked.join(', ')}]` : ''}`;
 }
 
 function parseArgs(argv) {
-    const out = { ticket: null, target: null, cmd: '', label: '', root: process.cwd(), tail: DEFAULT_TAIL, timeout: 0, expect: null, red: false };
+    const out = { ticket: null, target: null, cmd: '', proof: null, after: null, list: false, label: '', root: process.cwd(), tail: DEFAULT_TAIL, timeout: 0, expect: null, red: false };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a === '--cmd') out.cmd = argv[++i] || '';
+        else if (a === '--proof') out.proof = argv[++i] || '';
+        else if (a === '--after') out.after = argv[++i] || '';
+        else if (a === '--list') out.list = true;
         else if (a === '--label') out.label = argv[++i] || '';
         else if (a === '--expect') out.expect = Number(argv[++i]);
         else if (a === '--red') out.red = true;
@@ -361,67 +468,118 @@ function parseArgs(argv) {
 }
 
 function usage() {
-    console.log('Usage: node run_proof.js <ticket-id> <step-id|ticket|plan> --cmd "<command>" [--expect <code>] [--red]');
-    console.log('                         [--label <text>] [--root <dir>] [--tail <n>] [--timeout <seconds>]');
+    console.log('Usage: node run_proof.js <ticket-id> <step-id> --proof <n|all> [--red]     a proof of the step, by its number in the spec');
+    console.log('       node run_proof.js <ticket-id> <step-id> --list                      the step\'s proofs, numbered');
+    console.log('       node run_proof.js <ticket-id> ticket --proof <step-id>:<n>          a step\'s proof, as a whole-ticket entry');
+    console.log('       node run_proof.js <ticket-id> ticket --after <what|all>             the command of the plan\'s "before: <what>" run, again');
+    console.log('       node run_proof.js <ticket-id> <step-id|ticket|plan> --cmd "<command>" [--expect <code>] [--red]');
+    console.log('       every run also takes [--label <text>] [--root <dir>] [--tail <n>] [--timeout <seconds>]');
     console.log('\nExamples:');
-    console.log('  node run_proof.js AB-1234 02 --cmd "pnpm test -- export"');
-    console.log('  node run_proof.js AB-1234 02 --red --cmd "pnpm test -- export"            (before the change: it has to fail)');
+    console.log('  node run_proof.js AB-1234 02 --red --proof all                            (before the change: the proofs marked "red first" have to fail)');
+    console.log('  node run_proof.js AB-1234 02 --proof all');
+    console.log('  node run_proof.js AB-1234 ticket --label "AC 2: exports a CSV" --proof 02:1');
     console.log('  node run_proof.js AB-1234 02 --expect 1 --cmd "grep -rn legacyExport src/"  (passes on exit code 1)');
-    console.log('  node run_proof.js AB-1234 ticket --label "AC 2: exports a CSV" --cmd "pnpm test -- csv"');
     console.log('  node run_proof.js AB-1234 plan --label "baseline: lint" --cmd "npm run lint"');
 }
 
-async function main() {
-    const args = parseArgs(process.argv.slice(2));
-
-    if (!args.ticket || !args.target || !args.cmd.trim()) {
-        usage();
-        process.exit(1);
-    }
-    if (/[\\/]/.test(args.target)) {
-        console.log('[error] step id must not contain path separators.');
-        process.exit(1);
-    }
-    try {
-        args.ticket = ticketId(args.ticket, args.root);
-    } catch (err) {
-        console.log(`[error] ${err.message}`);
-        process.exit(1);
-    }
-    if (!Number.isInteger(args.tail) || args.tail < 1 || !Number.isFinite(args.timeout) || args.timeout < 0) {
-        console.log('[error] --tail must be a positive integer and --timeout a number of seconds.');
-        process.exit(1);
-    }
-    if (args.expect !== null && !(Number.isInteger(args.expect) && args.expect >= 0 && args.expect <= 255)) {
-        console.log('[error] --expect takes the exit code that passes, 0 to 255.');
-        process.exit(1);
-    }
-
-    let run;
-    try {
-        run = await runProof(args);
-    } catch (err) {
-        console.log(`[error] ${err.message}`);
-        process.exit(1);
-    }
-
-    const root = path.resolve(args.root);
+/** Print one run's summary; `tail` limits the output lines shown here, not the ones recorded. */
+function report(run, root, tail) {
     console.log(`[ok] Evidence recorded in ${path.relative(root, run.specFile)}`);
     console.log(`   Command:   ${run.command}`);
     console.log(`   Exit code: ${run.exit}`);
     if (run.expected) console.log(`   Expected:  ${run.expected.text}`);
     for (const note of run.notes) console.log(`   Note:      ${note.text}${note.hint ? `; ${note.hint}` : ''}`);
+    if (run.source) console.log(`   Proof:     ${run.source.n}, from ${run.source.spec}`);
     console.log(`   Duration:  ${run.seconds}s`);
     console.log(`   Log:       ${path.relative(root, run.logFile)} (${plural(run.total, 'line')})`);
     if (run.redacted > 0) console.log(`   Redacted:  ${plural(run.redacted, 'secret')}`);
     // Said only when it costs something: the tree is read after every run.
     if (run.treeSeconds >= 2) console.log(`   Tree:      recorded in ${run.treeSeconds.toFixed(1)}s; git reads every untracked file it does not ignore, so ignoring build output keeps this short`);
-    console.log(`\n--- last ${run.excerpt.length} lines ---`);
-    console.log(run.excerpt.join('\n'));
-    // Exit 0 even when the proof failed — the exit code above is the result; grading is the human's.
+    const shown = run.excerpt.slice(-tail);
+    console.log(`\n--- last ${shown.length} lines ---`);
+    console.log(shown.join('\n'));
+}
+
+function fail(message) {
+    console.log(`[error] ${message}`);
+    process.exit(1);
+}
+
+async function main() {
+    const args = parseArgs(process.argv.slice(2));
+    const byNumber = args.proof !== null;
+    const again = args.after !== null;
+
+    if (!args.ticket || !args.target || (!args.list && !byNumber && !again && !args.cmd.trim())) {
+        usage();
+        process.exit(1);
+    }
+    if (/[\\/]/.test(args.target)) fail('step id must not contain path separators.');
+    if (byNumber && args.cmd.trim()) fail('--proof takes the command from the step spec and --cmd gives one here: use one of them.');
+    if (again && (byNumber || args.cmd.trim() || args.red)) fail('--after takes the command from the plan\'s "before:" run: it goes with no --proof, --cmd or --red.');
+    if (again && args.target !== 'ticket') fail('--after records in verification.md: its target is ticket.');
+    try {
+        args.ticket = ticketId(args.ticket, args.root);
+    } catch (err) {
+        fail(err.message);
+    }
+    if (!Number.isInteger(args.tail) || args.tail < 1 || !Number.isFinite(args.timeout) || args.timeout < 0) {
+        fail('--tail must be a positive integer and --timeout a number of seconds.');
+    }
+    if (args.expect !== null && !(Number.isInteger(args.expect) && args.expect >= 0 && args.expect <= 255)) {
+        fail('--expect takes the exit code that passes, 0 to 255.');
+    }
+    const root = path.resolve(args.root);
+
+    if (args.list) {
+        if (args.target === 'ticket' || args.target === 'plan') fail('--list takes a step id: it prints that step\'s proofs.');
+        try {
+            const { spec, list } = selectProofs({ ...args, proof: 'all', red: false });
+            console.log(`Proofs of ${spec}, run by number (--proof <n>, or --proof all):`);
+            for (const proof of list) console.log(listed(proof));
+        } catch (err) {
+            fail(err.message);
+        }
+        process.exit(0);
+    }
+
+    // One run for --cmd; one per proof for --proof and per "before:" run for --after,
+    // each recorded as its own entry.
+    let jobs;
+    try {
+        if (again) {
+            jobs = selectBefore({ ...args, which: args.after }).map(({ what, cmd }) => ({ cmd, expect: args.expect, source: null, label: `after: ${what}` }));
+        } else if (byNumber) {
+            const { spec, list } = selectProofs(args);
+            jobs = list.map((proof) => ({ cmd: proof.cmd, expect: args.expect !== null ? args.expect : proof.expect, source: { n: proof.n, spec } }));
+        } else jobs = [{ cmd: args.cmd, expect: args.expect, source: null }];
+    } catch (err) {
+        fail(err.message);
+    }
+
+    const runs = [];
+    for (const job of jobs) {
+        try {
+            const run = await runProof({ ...args, ...job });
+            if (runs.length > 0) console.log('');
+            report(run, root, jobs.length > 1 ? Math.min(args.tail, SEVERAL_TAIL) : args.tail);
+            runs.push(run);
+        } catch (err) {
+            fail(err.message);
+        }
+    }
+    if (runs.length > 1 && !again) {
+        console.log(`\n--- ${runs.length} proofs of ${runs[0].source.spec} recorded${args.red ? ', before the change' : ''} ---`);
+        for (const run of runs) {
+            const extra = [...(run.expected ? [`expected ${run.expected.text}`] : []), ...(run.notes.length ? [plural(run.notes.length, 'note')] : [])];
+            console.log(`   ${run.source.n}: exit code ${run.exit}${extra.length ? ` — ${extra.join('; ')}` : ''}`);
+        }
+    }
+    if (again) console.log(`\n--- ${plural(runs.length, 'run')} recorded as "after: …" in verification.md; the plan holds each one's "before: …" ---`);
+    // Exit 0 even when a proof failed — the exit code above is the result; grading is the human's.
     process.exit(0);
 }
 
 if (require.main === module) main();
 
-module.exports = { runProof };
+module.exports = { runProof, selectProofs };

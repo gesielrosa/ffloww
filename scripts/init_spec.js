@@ -161,9 +161,15 @@ one system and the code in another.
 
 - Proof is raw evidence recorded by the proof runner (\`run_proof.js\`): command, exit
   code, real output; or a screenshot path. Numbers, not opinions.
+- A step's proof runs by its number in the step's **Proof** section
+  (\`run_proof.js <ticket-id> <step-id> --proof <n>\`, or \`--proof all\`): the runner
+  reads the command there, so what runs is what the plan wrote, and the entry names the
+  proof. A command given to the runner with \`--cmd\` (a baseline, a whole-ticket run no
+  step holds, a check made for the occasion) is recorded without a number.
 - A proof's exit code is its verdict: each proof command exits non-zero exactly when its
-  criterion fails. A proof that passes on another code runs plain with the runner's
-  \`--expect <code>\` (a search that must find nothing: \`grep\` exits 1, and 2 or 127
+  criterion fails. A proof that passes on another code runs plain and names that code:
+  \`expect <code>\` beside its command in the step, \`--expect <code>\` for a command
+  given with \`--cmd\` (a search that must find nothing: \`grep\` exits 1, and 2 or 127
   when it could not look). The runner keeps the full output, so no \`| tail\` or
   \`; echo $?\` is needed, and it notes what can hide the verdict: a command chained with
   \`;\`, \`||\` or a pipe (the exit code is its last part's), a command negated with \`!\`,
@@ -182,7 +188,7 @@ one system and the code in another.
   the short route. Where fast ends is the developer's line, kept in the profile.
 - Every acceptance criterion has a proof or a named gap. The plan's **Criteria and
   proof** table says how each one is shown (\`runtime\`, \`test\`, \`construction\`,
-  \`manual\`) and by which step's command; \`/flow:verify\` runs it as written, and a
+  \`manual\`) and by which step's proof; \`/flow:verify\` runs it as written, and a
   \`gap\` is the developer's to accept.
 - Evidence is about a tree. The runner records the working tree each proof ran on, and
   \`state.js fresh\` says how far the branch is behind its base, whether the two would
@@ -293,7 +299,15 @@ const DISCOVERIES_TEMPLATE = `# Discoveries — {ticket}
 
 ## Notes
 
-<!-- Constraints, gotchas, and prior art found in the codebase. -->
+<!-- Constraints, gotchas, and prior art found in the codebase. Where the code does the
+     same kind of thing in two ways, both, with file:line. -->
+
+## For the plan
+
+<!-- One line per choice the options leave unsettled and the code does not answer: a
+     name a user will see, where something new goes, which of two existing ways the
+     change follows, a nearby fix it could take in or leave. /flow:plan asks the
+     developer each one, or decides it in the open. -->
 `;
 
 const DECISIONS_TEMPLATE = `# Decisions — {ticket}
@@ -327,13 +341,21 @@ const PLAN_TEMPLATE = `# Plan — {ticket}
 1.
 2.
 
+## Decided without asking
+
+<!-- One line per choice the specs make that the developer did not: the choice, the step
+     it is written in, and what it rests on (a file:line, the ticket's words), or that it
+     is a guess. Shown at plan approval; any of them is the developer's to change. -->
+
 ## Criteria and proof
 
 <!-- One row per acceptance criterion: how it is shown, and where. Level: runtime (the
      running product: the command, the endpoint, the screen), test (a unit or integration
      test), construction (read off the code: a type, a config, a diff), manual (the
      developer checks it), or gap (not shown in this ticket: say why; the developer
-     accepts it). /flow:verify runs this table as written. -->
+     accepts it). Proof: the step's proof by its number (proof 2), since the command
+     lives in the step; a run no step holds (a slow one kept for verify) is written out
+     here. /flow:verify runs this table as written. -->
 
 | # | Criterion | Level | Step | Proof |
 |---|-----------|-------|------|-------|
@@ -349,7 +371,9 @@ const PLAN_TEMPLATE = `# Plan — {ticket}
 
 <!-- Baseline runs of the proof commands on the untouched tree, recorded by the proof
      runner (target \`plan\`): each works with the flags the steps use, is green before
-     the ticket, and shows how long it takes. -->
+     the ticket, and shows how long it takes. A run labelled "before: <what>" keeps what
+     a command printed before the ticket, for the pull request to show beside what it
+     prints after. -->
 `;
 
 // Step template keeps <n>/<title> placeholders for /flow:plan to fill per step.
@@ -365,10 +389,15 @@ const STEP_TEMPLATE = `# Step <n> — <title>
 
 ## Proof
 
-<!-- The project-defined proof for THIS step: the exact commands, one per line, with the
-     exit code that passes when it is not 0. "red first" marks a command that proves new
-     behavior and is fast enough to run twice: it runs before the change too, and has to
-     fail there. Guards (lint, typecheck, the existing suite) carry no mark. -->
+<!-- The project-defined proof for THIS step, as a numbered list: each item starts with
+     its exact command in backticks, and the runner runs it by that number, as written
+     here. After the command come its marks: "expect <code>" when it passes on an exit
+     code other than 0, and "red first" when it proves new behavior and is fast enough
+     to run twice: it then runs before the change too, and has to fail there. Guards
+     (lint, typecheck, the existing suite) carry no mark.
+       1. \`<the tests of what this step changes>\` — red first
+       2. \`<a search that has to find nothing>\` — expect 1
+       3. \`<the linter>\` -->
 
 ## Evidence
 

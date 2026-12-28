@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-says-what-it-decided
+description: Explore left a choice for the plan that the developer's answers do not cover (whether the overdue report keeps its own count of days late). /flow:plan writes the steps and tells the developer, at approval and in plan.md, what it decided on that point and what the decision rests on, instead of settling it inside a step spec.
+tags: [plan, shedbook]
+context:
+  scaffold_script: scaffold.sh

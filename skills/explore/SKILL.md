@@ -67,9 +67,18 @@ options.
      the plan can settle it.
 
 5. **Note constraints and gotchas.** Existing patterns to follow, prior art, landmines:
-   anything that would shape the choice.
+   anything that would shape the choice. Where the code does in two different ways
+   something the change will also do (two styles of test, two homes for the same kind
+   of file, a shared helper beside a hand-written copy of it), name both with their
+   `file:line`: the code does not say which one is current.
 
-6. **Update state.** With everything saved in `discoveries.md`, set the phase through the
+6. **List what stays open for the plan**, under **For the plan** in `discoveries.md`:
+   one line per choice the options leave unsettled and the code does not answer. A
+   name a user will see, where something new goes, which of two existing ways the
+   change follows, a nearby fix it could take in or leave. `/flow:plan` asks the
+   developer each one, or decides it in the open.
+
+7. **Update state.** With everything saved in `discoveries.md`, set the phase through the
    state script, from the project root:
 
    ```bash
@@ -78,8 +87,8 @@ options.
 
 ## Handoff
 
-Present the options as a short comparison, with what was measured and what stays
-`unverified`. Then name the next command from the `Next:`
+Present the options as a short comparison, with what was measured, what stays
+`unverified`, and what is left for the plan. Then name the next command from the `Next:`
 line of the state output, where the developer picks the approach and it becomes a
 recorded decision. The choice builds on this conversation, so it runs in this session;
 `/clear` first only when the session has grown long.

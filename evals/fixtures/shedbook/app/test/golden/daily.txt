@@ -1,0 +1,14 @@
+Riverside Tool Shed: daily sheet for 2026-11-16
+
+Returned
+Member      Item              Days late     Fee
+Phil Board  Garden trailer            5  $10.00
+Tim Burr    Post hole digger          1   $0.25
+Mason Jarr  Circular saw              0   $0.00
+
+Lent out
+Member     Item              Due
+Tim Burr   Circular saw      2026-11-23
+Bill Ding  Post hole digger  2026-11-23
+
+Fees collected: $10.25

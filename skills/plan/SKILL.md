@@ -37,6 +37,15 @@ that asks for parity with what exists) is planned from the code it mirrors: read
    sentences. Where there was a real trade-off, add the rejected options and the
    consequences; with a single sane approach, the entry ends at those sentences.
 
+   The approach is one choice among several that the plan settles. The others come
+   from **For the plan** in `discoveries.md` and from what you meet while writing the
+   specs: a name a user will see, where something new goes, which of two existing ways
+   a step follows, a nearby fix a step takes in or leaves. Ask them with the approach,
+   or decide them and list them in the plan (step 3): either way the developer sees
+   each one before approving. A recommendation, asked or decided, names what it rests
+   on: a `file:line`, the ticket's words, or nothing on disk, and then it is a guess
+   and says so.
+
    When someone else has a say in the approach (an `Owner` in `context.md`, or the
    developer says so), draft the decision for them before the build starts:
    `.specs/<ticket-id>/decision-summary.md`, readable in a minute by someone outside
@@ -69,6 +78,12 @@ that asks for parity with what exists) is planned from the code it mirrors: read
    call. A slow run the profile already times (the whole suite, a build) is taken from
    there; one it does not time is the developer's to run or to vouch for.
 
+   Where the ticket changes what a command the project already has prints or writes (a
+   report, a listing, an export), run that command once more on the untouched tree,
+   plain, with `--label "before: <what>"`: this is the only moment that output exists,
+   and `/flow:ship` shows it beside what the command prints after. One run per output,
+   where it is fast; a screen or a slow run is the developer's to capture.
+
    Then bring the profile up to what the baseline showed, with Edit: a proof command it
    lacks, a flag or a duration it has wrong, and the developer's line for fast once
    they give it. The next ticket's plan starts from it.
@@ -98,16 +113,21 @@ that asks for parity with what exists) is planned from the code it mirrors: read
 
    For each step, copy `steps/_TEMPLATE.md` to `steps/NN-<slug>.md` (NN = 01, 02, …),
    replace the `<n>`/`<title>` placeholders, and fill **Spec**, **Changes**, and
-   **Proof**: one command per line, each exiting non-zero exactly when the step fails
-   its criterion, or naming the exit code that passes; **Evidence** and **Gate** belong
-   to `/flow:execute`.
+   **Proof**: a numbered list, each item starting with its exact command in backticks,
+   as the template shows. The runner runs a proof by its number and reads the command
+   there, so a command is written once, in its step, and nobody types it again. Each
+   one exits non-zero exactly when the step fails its criterion; one that passes on
+   another exit code says `expect <code>` after the command. Check each spec once it
+   is written: `run_proof.js <ticket-id> <step-id> --root "<project-root>" --list`
+   prints its proofs as the runner reads them. **Evidence** and **Gate** belong to
+   `/flow:execute`.
 
-   Mark a Proof command `red first` when it proves new behavior and is fast: it runs
-   once before the change, where it has to fail, and again after. Guards (lint,
-   typecheck, the existing suite) and mechanical steps carry no mark. A slow proof of
-   new behavior runs once, after the change; when the developer wants to see it fail,
-   a last step breaks the change, shows that proof red, and restores it. For a bug,
-   the fixing step's Proof is the reproduction from `discoveries.md`, made a
+   Mark a Proof command `red first`, after the command, when it proves new behavior and
+   is fast: it runs once before the change, where it has to fail, and again after.
+   Guards (lint, typecheck, the existing suite) and mechanical steps carry no mark. A
+   slow proof of new behavior runs once, after the change; when the developer wants to
+   see it fail, a last step breaks the change, shows that proof red, and restores it.
+   For a bug, the fixing step's Proof is the reproduction from `discoveries.md`, made a
    regression test where a seam reaches the bug, marked `red first`.
 
    Then fill `plan.md` with Edit, so the baseline entries the runner recorded stay as
@@ -115,11 +135,19 @@ that asks for parity with what exists) is planned from the code it mirrors: read
    criteria each one proves, the proof strategy with the slow runs left for verify,
    and **Criteria and proof**, one row per acceptance criterion: the level of its
    proof (`runtime`: the running product; `test`; `construction`: read off the code;
-   `manual`: the developer checks), the step that proves it, and the command.
-   `/flow:verify` runs that table as written. Before a row plans a runtime proof, read
+   `manual`: the developer checks), the step that proves it, and the proof: its
+   number in that step (`proof 2`), where the command lives, or the command itself for
+   a run no step holds (a slow one left for verify). `/flow:verify` runs that table as
+   written. Before a row plans a runtime proof, read
    from the code that the environment or path the criterion names reaches the change
    (a flag, a hidden entry, a platform with no target). A criterion this ticket will
    not show, or not at the level it asks for, is a `gap` row with the reason.
+
+   Under **Decided without asking**, list each choice the specs make that the
+   developer did not: one line with the choice, the step it is written in, and what
+   it rests on. A Spec line that tells the builder to leave something alone is such a
+   choice. Every line of **For the plan** in `discoveries.md` ends up answered by the
+   developer or listed here.
 
 4. **Choose who builds each step.** Set each step's **Executor** line to one of:
    - `delegate`: a subagent on Sonnet builds it, so the spec must be buildable without a
@@ -156,7 +184,9 @@ who builds each, the criteria each proves, and the proofs marked `red first`, an
 which the developer can change. When a decision summary was drafted, say who it is
 for and that the build can wait for their answer. Show the criteria table and name
 each `gap`: a gap
-stands once the developer accepts it here. Say how the steps are committed (one by
+stands once the developer accepts it here. Show what stands under **Decided without
+asking**, each line with its basis: any of them is the developer's to change, and a
+guess is theirs to confirm. Say how the steps are committed (one by
 one, unless the developer chose one commit at the end), and what you added to the
 profile. Ask whether the granularity is right: a step to split or merge, a step that
 cannot be proven on its own.

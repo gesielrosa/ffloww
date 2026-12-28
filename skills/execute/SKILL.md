@@ -42,27 +42,33 @@ and stop.
    who builds: `delegate` and `delegate-light` run steps 2–3 in an executor subagent
    (see **Delegated execution**); `inline` builds here.
 
-3. **Prove it.** Run each command of the step's **Proof** (per `proof_definition`)
-   through the proof runner:
+3. **Prove it.** Run the step's **Proof** (per `proof_definition`) through the proof
+   runner, by number: it reads each command in the step spec, with the exit code the
+   spec says passes, so what runs is what the plan wrote.
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/run_proof.js" <ticket-id> <step-id> --root "<project-root>" --cmd "<command>"
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/run_proof.js" <ticket-id> <step-id> --root "<project-root>" --proof all
    ```
 
-   The runner saves the full output to `evidence/` and appends the raw entry to the
-   step's **Evidence** section: the exact command, its exit code, the duration, the last
-   lines of output, and the log path. Give the Bash call a timeout that fits the proof. A
-   proof that is not a command (a screenshot) is saved to the path the Proof names, and
-   you add an Evidence entry with that path. Every result you report is one the runner
-   recorded, with any `Note` it printed.
+   `--proof <n>` runs one of them, and `--list` prints them with their numbers. The
+   runner saves the full output to `evidence/` and appends the raw entry to the step's
+   **Evidence** section: the exact command, its exit code, the proof's number, the
+   duration, the last lines of output, and the log path. Give the Bash call a timeout
+   that fits the proofs. A proof that is not a command (a screenshot) is saved to the
+   path the Proof names, and you add an Evidence entry with that path. Every result
+   you report is one the runner recorded, with any `Note` it printed.
    - A Proof command marked `red first` also runs before the change it proves, with
-     `--red` added: a bug's reproduction before the build, a new test once it is written
-     and before the code it tests. It has to fail there, on the behavior the step adds;
-     that run is not an attempt. A red run that passes, or that the runner notes did
-     not run, is a proof that cannot fail: fix the proof first, and take a Proof the
-     plan got wrong to the developer.
-   - A command that passes on an exit code other than 0 (a search that must find
-     nothing) runs plain, with `--expect <code>`.
+     `--red` added (`--red --proof all` runs the marked ones): a bug's reproduction
+     before the build, a new test once it is written and before the code it tests. It
+     has to fail there, on the behavior the step adds; that run is not an attempt. A
+     red run that passes, or that the runner notes did not run, is a proof that cannot
+     fail: fix the proof first, and take a Proof the plan got wrong to the developer.
+   - A check of your own, a command the Proof does not hold, runs with
+     `--cmd "<command>"` (and `--expect <code>` when it passes on another exit code).
+     Its entry carries no proof number, which is how the gate tells it from the plan's.
+   - When `--list` does not show the commands the Proof means (a spec written as
+     prose), rewrite the section as the numbered list the step template shows, the
+     commands unchanged, and run it by number.
    - A failing proof is the loop: fix and re-run, for up to three attempts, then take it
      to the developer. If the chosen approach turns out wrong, stop and recommend
      regressing to `/flow:plan` (record the reason in `decisions.md`; the move is

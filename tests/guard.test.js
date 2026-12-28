@@ -119,6 +119,18 @@ test('subagents: Executor line and Gate are off limits; other sections are not',
     assert.equal(check(ev('Edit', { file_path: path.join(dir, 'understanding.md'), old_string: '## Design', new_string: '## Design\n\nx' }, 'flow:design-reader')), null);
 });
 
+test("subagents: the commands of a step's Proof are the plan's; notes beside them are not", () => {
+    const { step, read } = fixture();
+    fs.writeFileSync(step, read().replace('## Evidence', '- `node --test test/a.test.js` — red first\n- `npm run lint`\n\n## Evidence'));
+    const edit = (old_string, new_string, agent) => check(ev('Edit', { file_path: step, old_string, new_string }, agent));
+    assert.match(edit('test/a.test.js', 'test/b.test.js', EX) || '', /commands of a step's Proof/);
+    assert.match(edit('a.test.js` — red first', 'a.test.js`', EX) || '', /commands of a step's Proof/, 'a mark is part of what runs');
+    assert.match(edit('- `npm run lint`\n', '', EX) || '', /commands of a step's Proof/);
+    assert.match(edit('- `npm run lint`', '- `npm run lint`\n- `true`', EX) || '', /commands of a step's Proof/);
+    assert.equal(edit('- `npm run lint`', '- `npm run lint` (the house rules)', EX), null);
+    assert.equal(edit('test/a.test.js', 'test/b.test.js'), null, 'the main session edits the Proof with the developer');
+});
+
 test('unrelated files pass', () => {
     const { root } = fixture();
     assert.equal(check(ev('Edit', { file_path: path.join(root, 'src', 'a.js'), old_string: 'a', new_string: 'b' }, EX)), null);

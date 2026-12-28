@@ -14,9 +14,9 @@ so the work survives context compaction and any skill can resume from it.
     state.md                # single source of truth (see below)
     understanding.md        # problem, scope, acceptance criteria (+ design notes)
     context.md              # extra context the developer provides
-    discoveries.md          # exploration findings and options
+    discoveries.md          # exploration findings, options, and the choices left for the plan
     decisions.md            # ADR log: chosen approach, trade-offs, regression reasons
-    plan.md                 # the step breakdown, the criteria table, the baseline runs
+    plan.md                 # the step breakdown, what was decided without asking, the criteria table, the baseline runs
     decision-summary.md     # the decision, for someone else with a say (created by /flow:plan)
     steps/
       _TEMPLATE.md          # template /flow:plan copies per step
@@ -222,6 +222,19 @@ secrets (`*_TOKEN`, `*_PASSWORD`, `*_PAT`, …), auth headers, `key=value` crede
 credentials in URLs, private keys, and well-known token formats. The entry notes how
 many were masked. Proofs should read credentials from environment variables.
 
+A step's proof runs **by its number**. The step's **Proof** section is a numbered list,
+each item starting with its exact command in backticks, and
+`run_proof.js <ticket-id> <step-id> --proof <n>` (or `--proof all`) reads the command
+there: it is written once, by the plan, and never typed again inside a quoted argument,
+where a `$`, a backslash or a quote is easily lost without the command failing.
+`--list` prints the proofs as the runner reads them, and
+`run_proof.js <ticket-id> ticket --proof <step-id>:<n>` runs one as a whole-ticket
+entry. The entry carries a `Proof:` line with the number and the step. A command given
+with `--cmd` (a baseline, a whole-ticket run no step holds, a check made for the
+occasion) is recorded without that line, which is how a reader tells the plan's proofs
+from the rest. A flow subagent cannot change the commands of a step's Proof (the guard
+denies it); the main session can, with you.
+
 The runner runs each command from the project root, in **bash** where the machine has
 one (Git Bash on Windows, found through `CLAUDE_CODE_GIT_BASH_PATH`, the usual install
 folders, then `PATH`), and in the platform's shell (`/bin/sh`, `cmd.exe`) otherwise. A
@@ -243,12 +256,13 @@ A proof's exit code is its verdict: each proof command exits non-zero exactly wh
 criterion fails. The runner records what the proof was expected to do beside what it
 did, and notes what an exit code can hide:
 
-- `--expect <code>` names the exit code that passes when it is not 0. A search that
-  must find nothing runs as `--expect 1 --cmd "grep -rn legacyExport src/"`: `grep`
-  exits 1 on a clean miss, and 2 or 127 when it could not look, which `! grep …` would
-  turn into a pass.
+- `expect <code>`, after the command in the step's Proof, names the exit code that
+  passes when it is not 0 (`--expect <code>` for a command given with `--cmd`). A
+  search that must find nothing is written
+  `` `grep -rn legacyExport src/` — expect 1 ``: `grep` exits 1 on a clean miss, and 2
+  or 127 when it could not look, which `! grep …` would turn into a pass.
 - `--red` marks a run made **before** the change the proof is for, where it has to
-  fail. The plan marks a Proof command `red first` when it proves new behavior and is
+  fail (`--red --proof all` runs the proofs the step marks). The plan marks a Proof command `red first` when it proves new behavior and is
   fast enough to run twice (you say what fast is); guards that are green before and
   after (lint, typecheck, the existing suite) and slow proofs run once. A red run that
   passes gets a note: the proof passes without the change, so it cannot fail on it.
@@ -262,26 +276,46 @@ untouched tree (`run_proof.js <ticket-id> plan --label "baseline: …"`), record
 `plan.md`: the command works with its flags, is green before the ticket, and its
 duration is known, which is what decides `red first`.
 
+The baseline is also the only moment the output a ticket changes still exists. Where
+the ticket changes what a command already prints, the plan runs it once more, plain,
+with `--label "before: <what>"`; at ship,
+`run_proof.js <ticket-id> ticket --after all` runs each of those commands again, as
+recorded, into `verification.md` as `after: <what>`, and the PR draft shows the two
+outputs one above the other. It is one fast run per output; a screen or a slow run
+stays yours to capture.
+
 The duration also sizes the proofs. A step's proof is the tests of what it changes and
 the guards that are fast; a slow run (the whole suite of a large project, a build, an
 end-to-end run) runs once for the ticket, at `/flow:verify`, or in the last step on the
 short route. A runtime tail (a build, then a probe or an end-to-end run with its
 controls) is a step of its own, built inline, after the code steps it exercises.
 
+`plan.md` holds **Decided without asking**: one line per choice the specs make that you
+did not (a name a user will see, where something new goes, which of two existing ways a
+step follows, something a spec tells its builder to leave alone), with the step it is
+written in and what it rests on. Every choice `discoveries.md` lists under **For the
+plan** ends up answered by you or on that list, and you see the list when you approve
+the plan.
+
 `plan.md` also holds **Criteria and proof**, one row per acceptance criterion:
 
 | # | Criterion | Level | Step | Proof |
 |---|-----------|-------|------|-------|
-| 1 | `--format csv` prints the CSV with its header | runtime | 02 | `node bin/invoice.js list --format csv \| head -1` |
-| 2 | values with commas are quoted | test | 01 | `node --test test/csv.test.js` |
-| 3 | works on the iOS shell | gap | — | no target to run it on; accepted at plan approval |
+| 1 | `--format csv` prints the CSV with its header | runtime | 02 | proof 2 |
+| 2 | values with commas are quoted | test | 01 | proof 1 |
+| 3 | the import of a large file still ends | test | — | `npm run test:slow` (about 9 min; at verify) |
+| 4 | works on the iOS shell | gap | — | no target to run it on; accepted at plan approval |
 
 The level says how the criterion is shown: `runtime` (the running product), `test`,
 `construction` (read off the code), `manual` (you check it), or `gap` (not shown in
 this ticket, with the reason, yours to accept). Before a row plans a runtime proof, the
 plan reads from the code that the environment the criterion names can reach the change.
-`/flow:verify` runs the table as written, so a criterion is proven by the command its
-step already ran, not by a new one written at the gate.
+The Proof column names a step's proof by its number, since the command lives in the
+step; a run no step holds (a slow one left for verify) is written out in the row.
+`/flow:verify` runs the table as written
+(`run_proof.js <ticket-id> ticket --proof 02:2`), so a criterion is proven by the
+command its step already ran, read from the same place, not by one typed again at the
+gate.
 
 ## Gates — "make it prove it"
 

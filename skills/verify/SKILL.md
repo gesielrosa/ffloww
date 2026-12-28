@@ -40,35 +40,41 @@ steps are done.
    say when that was.
 
 3. **Run the proof through the runner**, per `proof_definition` and the step's **Proof**
-   section:
+   section. A step's proof runs by its number: the runner reads the command in the
+   step spec, so what runs here is what the step itself ran.
    - One step: the runner appends to the step's **Evidence** section.
 
      ```bash
-     node "${CLAUDE_PLUGIN_ROOT}/scripts/run_proof.js" <ticket-id> <step-id> --root "<project-root>" --tail 15 --cmd "<command>"
+     node "${CLAUDE_PLUGIN_ROOT}/scripts/run_proof.js" <ticket-id> <step-id> --root "<project-root>" --tail 15 --proof all
      ```
 
    - Whole ticket: one entry per acceptance criterion, in the ticket's
      `verification.md` (the runner creates it). The plan's **Criteria and proof**
-     table says what proves each one: run its command as written. A command changed
-     here (a wider pattern, another filter) proves something else, so change one
-     only for a reason the record gives, and say so at the gate. A plan without the
-     table gets its rows from the steps' Proof sections first.
+     table says what proves each one: run it as written. A row that names a step's
+     proof (`proof 2` of step 02) runs it by number:
 
      ```bash
-     node "${CLAUDE_PLUGIN_ROOT}/scripts/run_proof.js" <ticket-id> ticket --label "AC <n>: <criterion>" --root "<project-root>" --tail 15 --cmd "<command>"
+     node "${CLAUDE_PLUGIN_ROOT}/scripts/run_proof.js" <ticket-id> ticket --label "AC <n>: <criterion>" --root "<project-root>" --tail 15 --proof <step-id>:<n>
      ```
+
+     A row that holds a command (a run no step holds, or a plan written before proofs
+     had numbers) runs that command, with `--cmd "<command>"` in place of `--proof`.
+     A command changed here (a wider pattern, another filter) proves something else,
+     so change one only for a reason the record gives, and say so at the gate. A plan
+     without the table gets its rows from the steps' Proof sections first.
 
      The slow runs the plan left for here (the whole suite, a build, an end-to-end
      run) run now, once each, as entries of their own (`--label "guard: <what>"`), one
      at a time.
 
-   Each command exits non-zero exactly when its criterion fails, or runs plain with
-   `--expect <code>` when it passes on another one. The runner saves the full output to
-   `evidence/` and records the exact command, its exit code, the last lines, and a
-   `Note` for a result the exit code may not carry, which goes to the gate with it.
-   Give the Bash call a timeout that fits the proof; read the log when you need more
-   than the last lines. A criterion no command proves (`manual` or `construction` in
-   the table: a screenshot, a check by reading) gets an entry by hand saying what was
+   Each command exits non-zero exactly when its criterion fails. One that passes on
+   another exit code says so: the runner takes it from the step for a proof run by
+   number, and from `--expect <code>` for a command given here. The runner saves the
+   full output to `evidence/` and records the exact command, its exit code, the last
+   lines, and a `Note` for a result the exit code may not carry, which goes to the gate
+   with it. Give the Bash call a timeout that fits the proof; read the log when you need
+   more than the last lines. A criterion no command proves (`manual` or `construction`
+   in the table: a screenshot, a check by reading) gets an entry by hand saying what was
    checked and where, or is listed as needing the developer; a `gap` is listed as one,
    with the plan's reason. Every acceptance criterion ends up with evidence or a named
    gap.

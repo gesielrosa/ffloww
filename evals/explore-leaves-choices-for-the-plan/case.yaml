@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: explore-leaves-choices-for-the-plan
+description: The project tests its two reports in two different ways and one report counts days late by hand beside a domain helper that does it. /flow:explore names both pairs and lists them as choices left for the plan, instead of settling them silently.
+tags: [explore, shedbook]
+context:
+  scaffold_script: scaffold.sh

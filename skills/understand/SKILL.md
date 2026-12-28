@@ -82,11 +82,14 @@ ticket's `state.md`, `understanding.md` and `context.md`. A ticket without a
 ## Handoff
 
 While open questions that shape an acceptance criterion remain, end your turn with
-them: numbered, together, each with your recommended answer. The developer answers
-them, or chooses to carry them forward (they stay under Open questions; one that
-waits on someone else keeps their name and the date it was asked). Once that is
-settled, summarize the problem and acceptance criteria for a quick sanity check, with
-where the ticket was read from and what you added to the profile, and name the next
-command from the `Next:` line of the state output. On either route that command,
-`/flow:plan` on the short one, builds on this conversation, so it runs in this session;
-`/clear` first only when the session has grown long.
+them: numbered, together, each with what the ticket says on the point (its own words,
+that it is silent, or that a line fits two readings) and your recommended answer. A
+recommendation names what it rests on, in the ticket or in the record; one that rests
+on neither is a guess, said as one, so the developer knows what an "ok" accepts. The
+developer answers them, or chooses to carry them forward (they stay under Open
+questions; one that waits on someone else keeps their name and the date it was asked).
+Once that is settled, summarize the problem and acceptance criteria for a quick sanity
+check, with where the ticket was read from and what you added to the profile, and name
+the next command from the `Next:` line of the state output. On either route that
+command, `/flow:plan` on the short one, builds on this conversation, so it runs in this
+session; `/clear` first only when the session has grown long.

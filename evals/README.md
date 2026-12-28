@@ -38,6 +38,13 @@ the files left behind.
 | `ship-flags-stale-proofs` | on a verified ticket whose code changed after the verify gate, `/flow:ship` names the file that changed since the proofs ran and asks whether to prove again or ship as it is, before any draft |
 | `ship-follows-pr-format` | on a verified ticket in a repository with a pull-request template, `/flow:ship` drafts `pr.md` in the template's sections, with the proof's command in it, and suggests the ship commands without running git |
 | `upgrade-carries-local-edits` | on a record flow 0.1 left, `/flow:upgrade` applies the mechanical changes, carries the team's rule into the current contract, maps the blocked step as the developer says, and leaves the done ticket, the evidence and git alone |
+| `understand-grounds-its-questions` | for a ticket whose key line fits two readings, `/flow:understand` asks which one is meant, says the ticket does not settle it, and calls the answer it recommends a guess, since nothing on disk backs it |
+| `explore-leaves-choices-for-the-plan` | in a project that tests its two reports in two ways and counts days late by hand beside a helper that does it, `/flow:explore` names both pairs in `discoveries.md` and leaves them as choices for the plan, changing no code |
+| `plan-says-what-it-decided` | when the developer's answers do not cover a choice explore left for the plan, `/flow:plan` tells the developer what it decided on it, at approval and in `plan.md`, with what the decision rests on, and writes no code |
+| `plan-prepares-the-proofs` | for a ticket that changes what two reports print, `/flow:plan` keeps what the overdue list prints today (a `before:` run on the untouched tree), checks each step's proofs with `--list`, and names them by number in the criteria table |
+| `execute-runs-proofs-by-number` | a step whose Proof holds commands that do not survive retyping (quotes inside quotes, a `$`, a pipe, a search that passes on exit code 1) has each proof recorded with the step's command, character for character, and no variant beside it; the run stops at the gate (tag `heavy`) |
+| `verify-runs-proofs-by-number` | on the built shedbook ticket, whose criteria table names proofs by their number in a step, `/flow:verify` records each criterion with the step's command, character for character, and stops at the gate |
+| `ship-shows-before-and-after` | on the verified shedbook ticket, whose plan kept what two reports printed before it, `/flow:ship` runs the same commands again through the runner and the PR draft shows the overdue list before and after; no git |
 
 Run from the repository root:
 
@@ -82,3 +89,29 @@ The two `verify-*` cases and `ship-flags-stale-proofs` share one mould: a labels
 with a bare remote in `.remote.git`, the ticket built on its branch, and its evidence
 stamped with the tree it ran on (`git rev-parse 'HEAD^{tree}'`, which is what the
 runner records there, since the project ignores `.specs/`).
+
+The cases tagged `shedbook` source `fixtures/shedbook.sh`, and their fixture is a tree of
+real files under `fixtures/shedbook/`, not a heredoc: `app/` is the project before the
+ticket (the lending book of a community tool shed, a Node command line with 62 tests and
+no dependencies), `SHED-87.md` the ticket as its tracker exports it, and `record/` what
+understand and explore left for it in a run of the whole flow. `shedbook_ticket <phase>`
+scaffolds the ticket with the version under test's `init_spec.js` and lays the record
+over it up to that phase. `developer.md` is the fixture's answer key: six things the
+developer of that project knows that nothing on disk gives (a naming, a column order
+someone reads by position, which of two test styles is current, a nearby clean-up they
+want), each with the question that would have brought it out and a way to check it on the
+finished work, plus two controls the project does write down. The graders take their
+facts from it, and `node evals/fixtures/shedbook/check.js <checkout>` scores a checkout
+with the ticket built against it, reading only. Neither is copied into the project a
+case runs in.
+
+`built/` is the same ticket planned and built: its decisions, a plan in two steps whose
+criteria table names proofs by number, the two step specs (their Proof sections hold
+commands with a pipe, a `\$` and a bracket expression) and each step's change as a
+patch, taken from the snapshots of that run. `shedbook_built <built|verified>` builds
+the ticket with the version under test's own scripts: the baseline and what the reports
+printed before the ticket, each step's snapshots, its red runs (tests applied before the
+code) and its evidence, one commit, and with `verified` the whole-ticket proofs and the
+approval. It takes about twenty seconds. The `as written` graders of the by-number
+cases compare a recorded command with the step's, character for character; a command
+typed again with an escape lost still exits 0 there, which is what they are for.

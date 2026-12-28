@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: verify-runs-proofs-by-number
+description: On the shedbook ticket, built in two steps, the plan's criteria table names each criterion's proof by its number in a step, and three of those commands do not survive retyping (a pipe, a dollar sign behind a backslash, a bracket expression). /flow:verify records each one with the command the step gives, character for character, and stops at the gate.
+tags: [verify, shedbook]
+context:
+  scaffold_script: scaffold.sh

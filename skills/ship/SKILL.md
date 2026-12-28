@@ -56,7 +56,8 @@ was run.
      template folders);
    - otherwise, the flow's own draft:
      - **Summary**: the problem and scope (from `understanding.md`), then the smallest
-       view that makes the change clear: a call tree, a file tree, or a diff sketch.
+       view that makes the change clear: what the command prints before and after, a
+       call tree, a file tree, or a diff sketch.
      - **Approach**: the decision and trade-offs (from `decisions.md`).
      - **Acceptance criteria**: the checklist, each with its proof inline: the
        command, its exit code, and the decisive output line.
@@ -64,6 +65,19 @@ was run.
        the blast radius (what else it can affect).
      - **Steps**: one line each.
      - **Ticket**: its link.
+
+   When `plan.md` holds runs labelled `before: <what>` (what a command printed before
+   the ticket), take the other half now, on the tree that ships. The runner runs each
+   one's command again, as recorded, into `verification.md`:
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/run_proof.js" <ticket-id> ticket --root "<project-root>" --after all
+   ```
+
+   The draft shows the two outputs one above the other, under the command that
+   printed them, cut down to the lines that changed and a line or two around them when
+   the output is long: where the project's format shows how the change looks or was
+   tested, and in the flow's own draft, in the Summary.
 
    In any format, a claim of proof carries the command and its result, since `.specs/`
    may stay out of the repository and a log path proves nothing to the reviewer; a

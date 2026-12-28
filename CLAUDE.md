@@ -139,6 +139,29 @@ human converges and decides.**
   secrets first (`scripts/lib/redact.js`: secret-named env var values, auth headers,
   `key=value` credentials, URL credentials, private keys, known token formats) and the
   entry notes the count.
+- **A proof is written once and run by its number.** The runner took its command as an
+  argument, so every run typed the proof again inside a quoted string. A run of the
+  whole flow recorded one proof as two different commands (the `\` before a `$` lost,
+  both exiting 0), and a red run of a narrower command than any in its spec; a real
+  ticket's verify failed on a command wider than the step's own. So a step's Proof is a
+  numbered list, each item starting with its command in backticks
+  (`scripts/lib/proofs.js` reads it, with the marks `red first` and `expect <code>`
+  beside the command; fenced blocks and the lists earlier plans wrote are read too), and
+  `run_proof.js <ticket-id> <step-id> --proof <n|all>` runs what is written there;
+  `--list` prints what the runner reads, `ticket --proof <step-id>:<n>` records a
+  step's proof as a whole-ticket entry, and the criteria table names a proof by its
+  number. An entry run by number carries a `Proof:` line after its result; `--cmd`
+  stays for baselines, whole-ticket runs no step holds and a check made for the
+  occasion, recorded without it. `--proof all` is one call, so a step costs fewer
+  executor turns than before, not more.
+- **What a command prints before the ticket is kept while it still exists.** The
+  rehearsal's PR draft described a new column in words; the reviewer of a visible
+  change looks for the two outputs. The untouched tree is the only moment the old one
+  exists, and the plan's baseline already runs there. So where a ticket changes what a
+  command prints, the baseline takes one plain run labelled `before: <what>`, and at
+  ship `run_proof.js <ticket-id> ticket --after all` runs each of those commands again,
+  as recorded, into `verification.md`; the draft shows both. One fast run per output,
+  none per step; a screen or a slow run stays the developer's to capture.
 - **A proof runs in the shell it was written for.** Proof commands are written in the
   session's shell, bash; the runner used the platform's (`/bin/sh`, with no process
   substitution; `cmd.exe` on Windows, where a `P=…; git diff …` proof failed for its own
@@ -173,7 +196,8 @@ human converges and decides.**
   developer's call.
 - **Every acceptance criterion has a proof or a named gap.** `plan.md` holds a table,
   **Criteria and proof**: per criterion, the level of its proof (`runtime`, `test`,
-  `construction`, `manual`), the step and the command, or `gap` with the reason, which
+  `construction`, `manual`), the step and its proof by number (a run no step holds is
+  written out), or `gap` with the reason, which
   the developer accepts at plan approval. Real tickets planned an end-to-end run for an
   environment that could not reach the feature, closed verify with gaps nobody had
   chosen, and failed a verify on a command wider than the step's own. So the plan reads
@@ -199,6 +223,21 @@ human converges and decides.**
   fact: a behavior by a probe kept under `.specs/<ticket-id>/spike/`, an absence by a
   search of the whole repository; one it could not check is marked `unverified`. Only
   deciding claims pay this, so the map's other claims still rest on lines read.
+- **What the plan decides alone reaches the developer, and a recommendation says what
+  it rests on.** A run of the whole flow on a fixture whose developer's knowledge was
+  written down first (`evals/fixtures/shedbook/developer.md`) showed both. Explore left
+  three points "for the plan"; the plan asked one, settled another inside a step spec (a
+  line telling the builder to leave a calculation alone) and picked one of the project's
+  two test styles without a word: both against what the developer wanted, and neither
+  ever put to them. And `/flow:understand`'s questions came with recommendations in one
+  tone, whether they rested on the ticket or on nothing; the one that rested on nothing
+  chose the wrong reading. So `/flow:explore` names where the code does the same kind of
+  thing in two ways and lists, under **For the plan**, the choices the options leave
+  open; `/flow:plan` asks each one or lists it in `plan.md` under **Decided without
+  asking**, with its basis, and shows the list at approval; and a question comes with
+  what the ticket says on the point, its recommendation naming what it rests on or
+  called a guess. The rule belongs to these phases, so it lives in their skills and the
+  two templates, and the contract is unchanged.
 - **A port's spec is the code it mirrors.** A step spec told a port to upper-case a
   value the legacy code does not, and the review, which compares the change with its
   spec, could not see it. `skills/plan/PORT.md`, read only for ports (like explore's
@@ -255,7 +294,8 @@ human converges and decides.**
   `state.md`, and hand changes to a step's Status line.
   In the flow's subagents (hook input `agent_type` = `flow:<name>`) it also denies git
   commands that write, `state.js` commands that change the state (`show`, `diff` and
-  `fresh` only read it), and changes to a step's Executor line or Gate section. The main session's git rule stays an
+  `fresh` only read it), and changes to a step's Executor line, Gate section or the
+  commands of its Proof (notes beside them are free). The main session's git rule stays an
   instruction, because plugin hooks run in every session, flow or not. The guard fails
   open on bad input or internal errors.
 - **`/flow:review` works in any git project, on any host.** A utility outside the
@@ -289,6 +329,7 @@ ffloww/
     lib/ticket.js          # the ticket id behind an id, a #42 or a link, for every script
     lib/freshness.js       # the base's drift and the proofs' trees, for state.js fresh
     lib/shell.js           # the shell a proof runs in (bash where found), for run_proof.js
+    lib/proofs.js          # the commands and marks of a step's Proof section, for run_proof.js and guard.js
     lib/history.js         # recognizes the texts earlier versions wrote (init_spec.js, upgrade.js)
     history/               # every CONVENTIONS.md body, step template and empty profile shipped, by digest
   hooks/hooks.json         # PreToolUse → guard.js; SessionStart → session_start.js
@@ -351,5 +392,9 @@ carried findings, the owner's decision summary, measured deciding claims, the po
 branch of the plan, the retro's feedback for the flow, bash as the proof runner's
 shell, a profile whose first values `/flow:start` proposes from the repository, and
 skills that name no product (the tracker and the design tool settled by evidence, read
-with whatever the session reaches, and learned once). Next: a run of the runner on a real
+with whatever the session reaches, and learned once), and, from a run of the whole flow
+on the shedbook fixture, the plan's own choices listed for the developer at approval,
+recommendations that name what they rest on, proofs run by their number in the step
+(`--proof`, so a command is written once) and, for a ticket that changes what a
+command prints, its output before and after in the PR draft. Next: a run of the runner on a real
 Windows machine (Git Bash found, output through pipes), which the tests here cannot give.

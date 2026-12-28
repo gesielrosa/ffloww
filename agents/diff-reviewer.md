@@ -64,7 +64,9 @@ The project root and one of:
      of behavior through the change's entry point;
    - *untested*: a criterion or a branch of the change that no proof exercises; for a step, also
      a Proof command marked `red first` whose red run passed, or has no red run in the Evidence:
-     that proof does not depend on the change.
+     that proof does not depend on the change. So is a Proof command the Evidence never ran as
+     the step gives it: an entry with a `Proof:` line ran the step's own command, by its number;
+     one without it ran a command typed for the run, to be read against the step's.
 3. **Standards.** Does the change follow the project's documented rules? Cite the file and the rule.
    Where the project documents nothing on a point, weigh the change against this baseline of
    smells, each a judgement call that a documented rule overrides:

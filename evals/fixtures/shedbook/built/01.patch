@@ -1,0 +1,309 @@
+diff --git a/README.md b/README.md
+index d215c39..a77df43 100644
+--- a/README.md
++++ b/README.md
+@@ -41,6 +41,9 @@ names changed:
+ ## Late fees
+ 
+ A late loan costs a daily rate set by the item's category, up to a cap per loan.
++The first days late are free: 2 of them, unless the `graceDays` setting says
++otherwise. Only the days past them are charged, so with 2 grace days a loan 3
++days late pays for 1 day. Days are calendar days.
+ 
+ | Category | Per day late |
+ | --- | --- |
+@@ -67,6 +70,7 @@ Days are written `YYYY-MM-DD`.
+ | --- | --- | --- |
+ | `deskName` | `"Tool shed"` | Printed at the top of the daily sheet. |
+ | `currency` | `"$"` | The symbol in front of amounts in tables. Amounts in CSV carry no symbol. |
++| `graceDays` | `2` | Days late that cost nothing. A whole number, 0 or more. |
+ 
+ ## Development
+ 
+diff --git a/src/cli/main.js b/src/cli/main.js
+index df93156..dfe4bf3 100644
+--- a/src/cli/main.js
++++ b/src/cli/main.js
+@@ -31,7 +31,7 @@ function report(name, { data, settings, today, format }, io) {
+     return 0;
+   }
+   if (name === 'daily') {
+-    const sheet = daily.dailySheet(data, today);
++    const sheet = daily.dailySheet(data, today, settings.graceDays);
+     io.out(format === 'csv' ? daily.renderCsv(sheet) : daily.renderTable(sheet, settings));
+     return 0;
+   }
+diff --git a/src/domain/fees.js b/src/domain/fees.js
+index 79582fd..9945a3e 100644
+--- a/src/domain/fees.js
++++ b/src/domain/fees.js
+@@ -14,12 +14,17 @@ const MAX_FEE_CENTS = 2000;
+ 
+ /**
+  * The late fee of a loan, in cents: as of the day it came back, or as of
+- * `asOf` while it is still out.
++ * `asOf` while it is still out. The first `graceDays` days late cost nothing;
++ * only the days past them are charged.
+  */
+-function lateFee(loan, item, asOf) {
++function lateFee(loan, item, asOf, graceDays) {
++  if (!Number.isInteger(graceDays) || graceDays < 0) {
++    throw new RangeError(`the grace days are a whole number of 0 or more, not ${graceDays}`);
++  }
+   const rate = DAILY_RATE_CENTS[item.category];
+   if (rate === undefined) throw new RangeError(`no late fee for the category "${item.category}"`);
+-  return Math.min(daysLate(loan, asOf) * rate, MAX_FEE_CENTS);
++  const chargedDays = Math.max(0, daysLate(loan, asOf) - graceDays);
++  return Math.min(chargedDays * rate, MAX_FEE_CENTS);
+ }
+ 
+ module.exports = { DAILY_RATE_CENTS, MAX_FEE_CENTS, lateFee };
+diff --git a/src/reports/daily.js b/src/reports/daily.js
+index cf6f65d..b733a0a 100644
+--- a/src/reports/daily.js
++++ b/src/reports/daily.js
+@@ -7,7 +7,7 @@ const { renderCsv: csv } = require('../format/csv');
+ const { formatMoney } = require('../format/money');
+ 
+ /** One day at the desk: what came back and what it cost, and what went out. */
+-function dailySheet(data, day) {
++function dailySheet(data, day, graceDays) {
+   const returned = [];
+   const lent = [];
+   for (const loan of data.loans) {
+@@ -19,7 +19,7 @@ function dailySheet(data, day) {
+         member: member.name,
+         item: item.name,
+         daysLate: daysLate(loan, day),
+-        feeCents: lateFee(loan, item, day),
++        feeCents: lateFee(loan, item, day, graceDays),
+       });
+     }
+     if (loan.out === day) {
+diff --git a/src/store/settings.js b/src/store/settings.js
+index 0d09857..bdac745 100644
+--- a/src/store/settings.js
++++ b/src/store/settings.js
+@@ -8,6 +8,7 @@ const { DataError, readJson } = require('./data');
+ const DEFAULTS = Object.freeze({
+   deskName: 'Tool shed',
+   currency: '$',
++  graceDays: 2,
+ });
+ 
+ /** The defaults with the given settings on top. A setting we do not know is a mistake. */
+@@ -17,6 +18,9 @@ function checkSettings(given) {
+     if (typeof value !== typeof DEFAULTS[name]) {
+       throw new DataError(`settings.json: "${name}" must be a ${typeof DEFAULTS[name]}`);
+     }
++    if (name === 'graceDays' && (!Number.isInteger(value) || value < 0)) {
++      throw new DataError(`settings.json: "${name}" must be a whole number of 0 or more`);
++    }
+   }
+   return { ...DEFAULTS, ...given };
+ }
+diff --git a/test/cli.test.js b/test/cli.test.js
+index 796ec76..7884acd 100644
+--- a/test/cli.test.js
++++ b/test/cli.test.js
+@@ -2,6 +2,8 @@
+ 
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const os = require('node:os');
+ const path = require('node:path');
+ const { main } = require('../src/cli/main');
+ 
+@@ -47,6 +49,18 @@ test('report daily prints the sheet of the sample day', () => {
+   const { code, out } = run('report', 'daily', ...ON_SAMPLE_DAY);
+   assert.equal(code, 0);
+   assert.match(out, /^Riverside Tool Shed: daily sheet for 2026-11-16$/m);
++  assert.match(out, /^Fees collected: \$6\.00$/m);
++});
++
++test('report daily follows the graceDays setting of the data folder', (t) => {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shedbook-'));
++  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
++  for (const name of ['members.json', 'items.json', 'loans.json']) {
++    fs.copyFileSync(path.join(SAMPLE, name), path.join(dir, name));
++  }
++  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ graceDays: 0 }));
++  const { code, out } = run('report', 'daily', '--data', dir, '--today', '2026-11-16');
++  assert.equal(code, 0);
+   assert.match(out, /^Fees collected: \$10\.25$/m);
+ });
+ 
+diff --git a/test/daily.test.js b/test/daily.test.js
+index 78fb47e..1ee3938 100644
+--- a/test/daily.test.js
++++ b/test/daily.test.js
+@@ -19,19 +19,19 @@ function golden(name) {
+ }
+ 
+ test('the sheet of the sample day, as a table', () => {
+-  assert.equal(renderTable(dailySheet(data, DAY), settings), golden('daily.txt'));
++  assert.equal(renderTable(dailySheet(data, DAY, 2), settings), golden('daily.txt'));
+ });
+ 
+ test('the sheet of the sample day, as csv', () => {
+-  assert.equal(renderCsv(dailySheet(data, DAY)), golden('daily.csv'));
++  assert.equal(renderCsv(dailySheet(data, DAY, 2)), golden('daily.csv'));
+ });
+ 
+ test('adds up the fees of the day', () => {
+-  assert.equal(dailySheet(data, DAY).collectedCents, 1025);
++  assert.equal(dailySheet(data, DAY, 2).collectedCents, 600);
+ });
+ 
+ test('a day when nothing moved', () => {
+-  const sheet = dailySheet(data, '2026-11-01');
++  const sheet = dailySheet(data, '2026-11-01', 2);
+   assert.deepEqual(sheet.returned, []);
+   assert.deepEqual(sheet.lent, []);
+   const text = renderTable(sheet, settings);
+diff --git a/test/fees.test.js b/test/fees.test.js
+index 120544d..daeb4c1 100644
+--- a/test/fees.test.js
++++ b/test/fees.test.js
+@@ -18,34 +18,67 @@ const loan = (due, returned = null) => ({
+ });
+ 
+ test('a day late costs the daily rate of the category', () => {
+-  assert.equal(lateFee(loan('2026-11-09'), hand, '2026-11-10'), 25);
+-  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-10'), 50);
+-  assert.equal(lateFee(loan('2026-11-09'), large, '2026-11-10'), 200);
++  assert.equal(lateFee(loan('2026-11-09'), hand, '2026-11-10', 0), 25);
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-10', 0), 50);
++  assert.equal(lateFee(loan('2026-11-09'), large, '2026-11-10', 0), 200);
+ });
+ 
+ test('every day late costs the same again', () => {
+-  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-13'), 200);
+-  assert.equal(lateFee(loan('2026-11-09'), hand, '2026-11-15'), 150);
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-13', 0), 200);
++  assert.equal(lateFee(loan('2026-11-09'), hand, '2026-11-15', 0), 150);
+ });
+ 
+ test('nothing is charged up to the due date', () => {
+-  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-09'), 0);
+-  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-03'), 0);
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-09', 0), 0);
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-03', 0), 0);
+ });
+ 
+ test('a loan that came back is charged up to that day', () => {
+-  assert.equal(lateFee(loan('2026-11-09', '2026-11-10'), hand, '2026-11-16'), 25);
+-  assert.equal(lateFee(loan('2026-11-09', '2026-11-09'), large, '2026-11-16'), 0);
++  assert.equal(lateFee(loan('2026-11-09', '2026-11-10'), hand, '2026-11-16', 0), 25);
++  assert.equal(lateFee(loan('2026-11-09', '2026-11-09'), large, '2026-11-16', 0), 0);
+ });
+ 
+ test('no loan costs more than the cap', () => {
+   assert.equal(MAX_FEE_CENTS, 2000);
+-  assert.equal(lateFee(loan('2026-10-05'), large, '2026-11-16'), MAX_FEE_CENTS);
+-  assert.equal(lateFee(loan('2026-11-06'), large, '2026-11-16'), MAX_FEE_CENTS);
++  assert.equal(lateFee(loan('2026-10-05'), large, '2026-11-16', 0), MAX_FEE_CENTS);
++  assert.equal(lateFee(loan('2026-11-06'), large, '2026-11-16', 0), MAX_FEE_CENTS);
++});
++
++test('the grace days cost nothing', () => {
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-10', 2), 0);
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-11', 2), 0);
++  assert.equal(lateFee(loan('2026-11-09', '2026-11-11'), large, '2026-11-16', 2), 0);
++});
++
++test('only the days past the grace days are charged', () => {
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-12', 2), 50);
++  assert.equal(lateFee(loan('2026-11-09'), large, '2026-11-16', 2), 1000);
++});
++
++test('without grace days the first day late is charged', () => {
++  assert.equal(lateFee(loan('2026-11-09'), power, '2026-11-10', 0), 50);
++});
++
++test('the cap holds with grace days', () => {
++  assert.equal(lateFee(loan('2026-10-05'), large, '2026-11-16', 2), MAX_FEE_CENTS);
++  assert.equal(lateFee(loan('2026-11-04'), large, '2026-11-16', 2), MAX_FEE_CENTS);
++  assert.equal(lateFee(loan('2026-11-06'), large, '2026-11-16', 2), 1600);
++});
++
++test('the grace days have to be a whole number of 0 or more', () => {
++  for (const graceDays of [undefined, -1, 2.5]) {
++    assert.throws(() => lateFee(loan('2026-11-09'), power, '2026-11-16', graceDays), {
++      name: 'RangeError',
++      message: /grace days/,
++    });
++  }
+ });
+ 
+ test('a category without a rate is refused', () => {
+-  assert.throws(() => lateFee(loan('2026-11-09'), { ...hand, category: 'garden' }, '2026-11-16'), RangeError);
++  assert.throws(() => lateFee(loan('2026-11-09'), { ...hand, category: 'garden' }, '2026-11-16', 0), {
++    name: 'RangeError',
++    message: /category "garden"/,
++  });
+ });
+ 
+ test('the rates are whole cents', () => {
+diff --git a/test/golden/daily.csv b/test/golden/daily.csv
+index faf9c18..392d855 100644
+--- a/test/golden/daily.csv
++++ b/test/golden/daily.csv
+@@ -1,4 +1,4 @@
+ loan,member,item,days_late,fee
+-L-0400,Phil Board,Garden trailer,5,10.00
+-L-0405,Tim Burr,Post hole digger,1,0.25
++L-0400,Phil Board,Garden trailer,5,6.00
++L-0405,Tim Burr,Post hole digger,1,0.00
+ L-0407,Mason Jarr,Circular saw,0,0.00
+diff --git a/test/golden/daily.txt b/test/golden/daily.txt
+index 1dee54b..b3aebc4 100644
+--- a/test/golden/daily.txt
++++ b/test/golden/daily.txt
+@@ -1,14 +1,14 @@
+ Riverside Tool Shed: daily sheet for 2026-11-16
+ 
+ Returned
+-Member      Item              Days late     Fee
+-Phil Board  Garden trailer            5  $10.00
+-Tim Burr    Post hole digger          1   $0.25
+-Mason Jarr  Circular saw              0   $0.00
++Member      Item              Days late    Fee
++Phil Board  Garden trailer            5  $6.00
++Tim Burr    Post hole digger          1  $0.00
++Mason Jarr  Circular saw              0  $0.00
+ 
+ Lent out
+ Member     Item              Due
+ Tim Burr   Circular saw      2026-11-23
+ Bill Ding  Post hole digger  2026-11-23
+ 
+-Fees collected: $10.25
++Fees collected: $6.00
+diff --git a/test/settings.test.js b/test/settings.test.js
+index 2162c9e..61b6140 100644
+--- a/test/settings.test.js
++++ b/test/settings.test.js
+@@ -15,6 +15,21 @@ test('reads the settings of the sample folder', () => {
+   assert.equal(loadSettings(SAMPLE).deskName, 'Riverside Tool Shed');
+ });
+ 
++test('the grace days are 2 when settings.json is silent', () => {
++  assert.equal(loadSettings(SAMPLE).graceDays, 2);
++  assert.equal(checkSettings({}).graceDays, 2);
++});
++
++test('a shed can have no grace days', () => {
++  assert.equal(checkSettings({ graceDays: 0 }).graceDays, 0);
++});
++
++test('refuses grace days that are not a whole number of 0 or more', () => {
++  for (const graceDays of [-1, 2.5, '2']) {
++    assert.throws(() => checkSettings({ graceDays }), { name: 'DataError', message: /"graceDays" must be/ });
++  }
++});
++
+ test('a setting replaces its default and leaves the others alone', () => {
+   assert.deepEqual(checkSettings({ currency: '€' }), { ...DEFAULTS, currency: '€' });
+ });

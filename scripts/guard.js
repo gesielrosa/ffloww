@@ -17,7 +17,9 @@
  *   In the flow's subagents (agent_type "flow:<name>"):
  *     - git commands that write — only read-only git (status, diff, log, ...) runs;
  *     - state.js commands that change the state (show, diff and fresh, which read it, run);
- *     - changes to a step's Executor line or its Gate section.
+ *     - changes to a step's Executor line or its Gate section, or to the commands of its
+ *       Proof section: run_proof.js runs those by number, so what an executor proves is
+ *       what the plan wrote.
  *
  * The main session's git rule stays an instruction, not a block: plugin hooks run in
  * every session, flow or not, and the developer may want commits outside the flow.
@@ -29,6 +31,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { headings, runEntries } = require('./lib/markdown');
+const { proofs } = require('./lib/proofs');
 
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit']);
 
@@ -134,15 +137,16 @@ function beforeAfter(toolName, input) {
     return { before, after };
 }
 
-/** The Status/Executor lines and the Gate section of a step spec. */
+/** The Status/Executor lines, the Gate section and the Proof commands of a step spec. */
 function gateFields(text) {
     const lines = text.split('\n');
     const status = lines.filter((line) => /^- (Status|Executor):/.test(line));
+    const proof = JSON.stringify(proofs(text).map(({ cmd, red, expect }) => [cmd, red, expect]));
     const all = headings(lines);
     const gate = all.find((h) => h.level === 2 && h.text.toLowerCase() === 'gate');
-    if (!gate) return { status, gate: null };
+    if (!gate) return { status, proof, gate: null };
     const next = all.find((h) => h.index > gate.index && h.level <= 2);
-    return { status, gate: lines.slice(gate.index, next ? next.index : lines.length).join('\n').trim() };
+    return { status, proof, gate: lines.slice(gate.index, next ? next.index : lines.length).join('\n').trim() };
 }
 
 /** The reason to deny this tool call, or null to make no decision. */
@@ -199,6 +203,10 @@ function check(event) {
         if (agent && (before.status.join('\n') !== after.status.join('\n') || (before.gate !== null && before.gate !== after.gate))) {
             return `ffloww guard: ${agent} does not change a step's Executor line or its Gate section; ` +
                 'the main session and the developer decide those.';
+        }
+        if (agent && change.before !== '' && before.proof !== after.proof) {
+            return `ffloww guard: ${agent} does not change the commands of a step's Proof section; the plan wrote them and the developer approved them. ` +
+                'Report a Proof that is wrong to the main session; a check of your own runs through the runner with --cmd.';
         }
     }
     return null;

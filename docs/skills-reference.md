@@ -34,7 +34,9 @@ run git that writes.
   a bug, the symptom as reported), and acceptance criteria; asks you for extra context,
   and who else has a say in the approach; actively determines design involvement (does
   not rely on a design link being in the ticket); closes once the open questions that
-  shape the criteria are answered or carried forward. It only reads the tracker.
+  shape the criteria are answered or carried forward, each asked with what the ticket
+  says on the point and a recommendation that names what it rests on, or says it is a
+  guess. It only reads the tracker.
 - **Writes:** `understanding.md`, `context.md`; the profile's `Tracker` while it is empty;
   sets `design_involved`, and the title when the ticket started from its id alone.
 - **Hands off to:** `/flow:design` (if design), then `/flow:explore`, or `/flow:plan` on
@@ -61,8 +63,9 @@ run git that writes.
   `flow:code-mapper` subagents (Haiku), whose leads the main session confirms before
   relying on them; surfaces at least two viable options with pros/cons and risk/effort;
   measures the claims that decide between them (a probe under `spike/` for a behavior,
-  a repository-wide search for an absence), or marks them `unverified`. Diverges — does
-  not decide. A **Bug** is explored from a red reproduction first
+  a repository-wide search for an absence), or marks them `unverified`; names where the
+  code does the same kind of thing in two ways, and lists the choices the options leave
+  for the plan. Diverges — does not decide. A **Bug** is explored from a red reproduction first
   (`skills/explore/BUG.md`, loaded only for bugs): a command that fails on the reported
   symptom, shrunk, then ranked falsifiable hypotheses tested with probes it removes, and
   options whose proof is the reproduction turning green.
@@ -77,11 +80,14 @@ run git that writes.
   whoever else has a say in it, for you to send before the build; agrees the proof strategy from the
   project profile's proof commands and runs each kind of proof command once on the
   untouched tree (the baseline, recorded in `plan.md`; a slow run the profile already
-  times is taken from there); slices the work into vertical, provable steps (tracer
+  times is taken from there), keeping what a command the ticket changes prints today
+  (a run labelled `before:`); slices the work into vertical, provable steps (tracer
   bullets), each proof sized to its step, with the slow runs left for verify and a
-  runtime tail as a step of its own; writes the criteria table (each acceptance
-  criterion with the level of its proof, its step and its command, or a `gap` with the
-  reason); marks who
+  runtime tail as a step of its own; writes each step's Proof as a numbered list of
+  commands, which the runner runs by number, and the criteria table (each acceptance
+  criterion with the level of its proof, its step and the proof's number there, or a
+  `gap` with the reason); asks you the choices explore left for the plan, or lists what it decided
+  without asking, each with its basis, and shows that list at approval; marks who
   builds each (`delegate` to a Sonnet subagent, `delegate-light` to a Haiku one, or
   `inline`) and which proofs run `red first` (new behavior, fast enough to run twice).
   For a bug, the fixing step's proof is the reproduction, run red before the fix and
@@ -101,8 +107,10 @@ run git that writes.
 - **When:** to build a planned step.
 - **Does:** implements one step's scope — inline, or delegated to an executor
   subagent (`flow:step-executor` on Sonnet, `flow:step-executor-light` on Haiku); runs
-  its proof through the bundled `run_proof.js`, which records the raw evidence (a proof
-  marked `red first` runs before the change too, and has to fail there); has the step's
+  its proof through the bundled `run_proof.js`, by number (`--proof all`: the runner
+  reads the commands in the step spec, so what runs is what the plan wrote), which
+  records the raw evidence (a proof marked `red first` runs before the change too, and
+  has to fail there); has the step's
   own change (`state.js diff`, from the snapshot taken when the step started) reviewed
   in a fresh context by `flow:diff-reviewer` (Sonnet, read-only), whose
   cited findings on Spec, Proof and Standards the main session checks (a mechanical
@@ -123,7 +131,8 @@ run git that writes.
 - **Does:** for the whole ticket, first fetches the base and reads `state.js fresh`:
   behind it with files both sides changed, or a merge that would conflict, it stops
   before any proof and tells you. Then runs the proof without changing code (each
-  criterion's command from the plan's criteria table, as written), through the
+  criterion's proof from the plan's criteria table, as written: a step's proof by its
+  number, `--proof <step-id>:<n>`), through the
   plugin's `run_proof.js`,
   which records raw evidence (per step, or per acceptance criterion in
   `verification.md` for a whole-ticket check, where the slow runs the plan left for the
@@ -141,7 +150,9 @@ run git that writes.
   repository), or in the flow's own (the smallest view of the change, each acceptance
   criterion with its proof inline, merge danger); before the draft, fetches the base
   and reads `state.js fresh`, naming code that changed after its proof and a branch
-  behind its base; suggests the ship sequence (branch, push, open PR). **Suggests, never
+  behind its base; where the plan kept what a command printed before the ticket, runs
+  it again through the runner (`--after all`) and shows the two outputs in the draft;
+  suggests the ship sequence (branch, push, open PR). **Suggests, never
   executes** — no git, no assumptions about your VCS host or commit conventions.
 - **Writes:** `pr.md`; sets `phase: ship` (then `done` once you confirm shipped).
 - **Hands off to:** you.

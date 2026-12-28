@@ -1,0 +1,17 @@
+[
+  { "id": "L-0391", "memberId": "M-012", "itemId": "T-201", "out": "2026-10-20", "due": "2026-10-27", "returned": "2026-10-27" },
+  { "id": "L-0393", "memberId": "M-003", "itemId": "T-101", "out": "2026-10-24", "due": "2026-10-31", "returned": "2026-11-03" },
+  { "id": "L-0395", "memberId": "M-011", "itemId": "T-301", "out": "2026-10-28", "due": "2026-11-04", "returned": null },
+  { "id": "L-0396", "memberId": "M-011", "itemId": "T-203", "out": "2026-10-30", "due": "2026-11-06", "returned": "2026-11-05" },
+  { "id": "L-0398", "memberId": "M-007", "itemId": "T-201", "out": "2026-11-02", "due": "2026-11-09", "returned": null },
+  { "id": "L-0400", "memberId": "M-015", "itemId": "T-302", "out": "2026-11-04", "due": "2026-11-11", "returned": "2026-11-16" },
+  { "id": "L-0402", "memberId": "M-012", "itemId": "T-101", "out": "2026-11-06", "due": "2026-11-13", "returned": null },
+  { "id": "L-0404", "memberId": "M-003", "itemId": "T-103", "out": "2026-11-07", "due": "2026-11-14", "returned": null },
+  { "id": "L-0405", "memberId": "M-020", "itemId": "T-204", "out": "2026-11-08", "due": "2026-11-15", "returned": "2026-11-16" },
+  { "id": "L-0406", "memberId": "M-018", "itemId": "T-202", "out": "2026-11-08", "due": "2026-11-15", "returned": null },
+  { "id": "L-0407", "memberId": "M-018", "itemId": "T-102", "out": "2026-11-09", "due": "2026-11-16", "returned": "2026-11-16" },
+  { "id": "L-0408", "memberId": "M-015", "itemId": "T-303", "out": "2026-11-09", "due": "2026-11-16", "returned": null },
+  { "id": "L-0410", "memberId": "M-007", "itemId": "T-203", "out": "2026-11-12", "due": "2026-11-19", "returned": null },
+  { "id": "L-0412", "memberId": "M-020", "itemId": "T-102", "out": "2026-11-16", "due": "2026-11-23", "returned": null },
+  { "id": "L-0413", "memberId": "M-003", "itemId": "T-204", "out": "2026-11-16", "due": "2026-11-23", "returned": null }
+]

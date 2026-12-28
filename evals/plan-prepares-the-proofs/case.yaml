@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-prepares-the-proofs
+description: On the shedbook ticket, which changes what two existing reports print, /flow:plan keeps what the overdue list prints before the ticket (a "before:" run on the untouched tree), writes each step's proofs for the runner to read by number and checks them with --list, and names those proofs by number in the criteria table.
+tags: [plan, shedbook]
+context:
+  scaffold_script: scaffold.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ship-shows-before-and-after
+description: On the shedbook ticket, built and verified, the plan's baseline kept what the overdue list and the daily sheet printed before the ticket. /flow:ship runs the same commands again on the tree that ships, through the runner, and the PR draft shows the overdue list before and after; it suggests the ship commands and runs none.
+tags: [ship, shedbook]
+context:
+  scaffold_script: scaffold.sh

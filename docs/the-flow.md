@@ -63,8 +63,11 @@ Captures *what* must be built and *why*, before any code is explored.
   ticket's owner, the area's) — and saves it to `context.md`; an answer that refines
   an acceptance criterion goes into the criterion itself.
 - Closes once the open questions that shape the acceptance criteria are answered (or
-  you choose to carry them forward), asking the remaining ones together, each with a
-  recommended answer.
+  you choose to carry them forward), asking the remaining ones together. Each comes
+  with what the ticket says on the point (its words, that it is silent, or that a line
+  fits two readings) and a recommended answer that names what it rests on; a
+  recommendation with nothing behind it is called a guess, so you know what your "ok"
+  accepts.
 - Offers the **short route** when the change is small and clear; you choose.
 - **Determines design involvement actively.** It infers design from the work and does
   not rely on a design link being in the ticket; when unsure, it asks. Sets
@@ -104,6 +107,10 @@ The divergent phase. Build breadth, then options — not a decision.
   smallest red case; then three to five ranked, falsifiable hypotheses, tested with
   probes that are removed before the phase ends. The options are fixes for the
   confirmed cause, and the reproduction is their proof: red now, green after.
+- Names where the code does in two ways something the change will also do (two styles
+  of test, a shared helper beside a hand-written copy of it), and lists under **For the
+  plan** the choices the options leave unsettled and the code does not answer: a name a
+  user will see, where something new goes, a nearby fix the change could take in.
 - Records everything in `discoveries.md`. The choice happens next, and it is yours.
 
 ## 4. Plan — `/flow:plan`
@@ -117,6 +124,12 @@ The convergent phase. You architect, it types.
   in the approach, it drafts a **decision summary** for you to send them before the
   build (`decision-summary.md`); a step that rests on a question still open with them
   goes last.
+- **Says what it decided without asking.** The approach is one choice among several a
+  plan settles. The others (what explore left for the plan, and what comes up while the
+  specs are written) are asked with the approach, or listed in `plan.md` under
+  **Decided without asking**, each with the step it is written in and what it rests on
+  (a `file:line`, the ticket's words, or that it is a guess). You see that list when
+  you approve the plan, and any line of it is yours to change.
 - A **port** (a migration, a rewrite, parity with what exists) is planned from the code
   it mirrors: each transformation in a step spec cites the legacy line, what has no
   such line is listed as new behavior for you to accept, and parity is proven by
@@ -128,13 +141,17 @@ The convergent phase. You architect, it types.
   so a flag the tool ignores, a guard that is already red or a twenty-minute suite
   shows up before any step depends on it. A slow run the profile already times is
   taken from there, and what the baseline measured goes back into the profile, for the
-  next ticket.
+  next ticket. Where the ticket changes what a command already prints (a report, a
+  listing, an export), the baseline also keeps that output, in a run labelled
+  `before:`: it is the only moment it exists, and the PR shows it beside the new one.
 - Slices the work into **vertical** steps (tracer bullets): each a narrow path through
   every layer it touches, provable on its own through the entry point the acceptance
   criteria use; refactoring that makes the change easy comes first, and a wide
   mechanical change goes expand–contract. One `steps/NN-<slug>.md` each (from
   `steps/_TEMPLATE.md`), mirrored into `state.md`'s `steps:`, and each proof command
-  exits non-zero exactly when its step fails. It asks you whether the granularity is
+  exits non-zero exactly when its step fails. A step's **Proof** is a numbered list of
+  commands: the runner reads a command there and runs it by its number, so it is
+  written once and nobody types it again. It asks you whether the granularity is
   right before you approve.
 - **Sizes each step's proof to the step**: the tests of what it changes, and the guards
   that are fast. A slow run (the whole suite of a large project, a build, an end-to-end
@@ -143,7 +160,7 @@ The convergent phase. You architect, it types.
   a step of its own, built inline. You say where fast ends.
 - Writes **Criteria and proof** in `plan.md`: one row per acceptance criterion, with
   how it is shown (the running product, a test, read off the code, checked by you), the
-  step that proves it and the command. A runtime proof is planned only after the code
+  step that proves it and the proof, by its number in that step. A runtime proof is planned only after the code
   shows the environment the criterion names can reach the change; a criterion the
   ticket will not show is a `gap` with its reason, which you accept or not when you
   approve the plan.
@@ -164,8 +181,10 @@ Builds one step, proves it, and stops at the human gate.
 - Implements only the current step's scope. Small. A delegated step is built by an
   executor subagent on a cheaper model (Sonnet, or Haiku for `delegate-light`); the
   main session keeps the gate.
-- Runs the step's proof through `run_proof.js`, which records the **raw evidence**
-  (command, exit code, last lines, full log) in the step spec. Never self-graded. A
+- Runs the step's proof through `run_proof.js`, by number (`--proof all`): the runner
+  reads each command in the step spec, so what runs is what the plan wrote, and records
+  the **raw evidence** (command, exit code, the proof's number, last lines, full log)
+  in the step spec. Never self-graded. A
   proof marked `red first` runs before the change too (`--red`) and has to fail there;
   the runner notes a red run that passed, and anything else an exit code can hide (a
   chained or negated command, a command the shell did not find).
@@ -201,8 +220,9 @@ Proves work meets its requirements — it **proves, it does not fix**.
   reads `state.js fresh`. Behind the base with files both sides changed, or a merge
   that would conflict, it stops before any proof runs and tells you; the rebase or
   merge is yours, and the proofs run on its result instead of twice.
-- Takes each criterion's command from the plan's **Criteria and proof** table and runs
-  it as written; a gap is listed as a gap.
+- Takes each criterion's proof from the plan's **Criteria and proof** table and runs
+  it as written: a step's proof by its number, read from the step that already ran it;
+  a gap is listed as a gap.
 - Runs the proof without changing production code, through `run_proof.js`; records raw
   evidence per step, or per acceptance criterion in `verification.md`. The slow runs the
   plan left for the whole ticket (the suite, a build, an end-to-end run) run here, once.
@@ -222,12 +242,15 @@ Prepares to ship. It **suggests, it does not execute** — no `git`, no branches
 - Assembles a PR/MR draft **from the specs**, for a reviewer who sees only the PR, into
   `.specs/<ticket-id>/pr.md`. The project's format decides the sections and the length:
   the `Format` the profile names, else a pull-request template in the repository. With
-  neither, the flow's own draft: summary with the smallest view of the change (a call
-  tree, a file tree, a diff sketch), approach + trade-offs, acceptance criteria each
+  neither, the flow's own draft: summary with the smallest view of the change (what a
+  command prints before and after, a call tree, a file tree, a diff sketch), approach + trade-offs, acceptance criteria each
   with its proof inline (command, exit code, decisive output line), merge danger
   (one-way or two-way door, blast radius), one line per step, and the ticket's link. The
   profile's `Ticket reference` says how the draft names the ticket, so the tracker links
   the two.
+- **Shows the change the way a reviewer would look for it**: where the plan kept what a
+  command printed before the ticket, the runner runs the same command again on the tree
+  that ships (`--after all`), and the draft shows the two outputs one above the other.
 - Suggests the ship sequence (branch, push, open PR) as commands you run — it does not
   assume your VCS host or commit conventions.
 

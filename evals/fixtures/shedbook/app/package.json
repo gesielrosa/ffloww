@@ -1,0 +1,16 @@
+{
+  "name": "shedbook",
+  "version": "0.1.0",
+  "description": "The lending book of a community tool shed: loans, late fees and the lists the desk works from.",
+  "private": true,
+  "bin": {
+    "shedbook": "bin/shedbook.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "node scripts/lint.js"
+  }
+}

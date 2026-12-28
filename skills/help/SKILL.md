@@ -134,6 +134,14 @@ checks every phase and step move and writes the navigation log.
   counts as fast; guards (lint, typecheck, the suite) and slow proofs run once. The
   runner also notes what an exit code can hide: a chained or negated command, a command
   the shell did not find, a code other than the one the proof expects.
+- **Who types the proof commands?** The plan, once. A step's Proof is a numbered list
+  of commands, and the runner runs a proof by its number, reading the command there
+  (`--proof all`; `--list` shows what it reads). `/flow:verify` runs the same ones the
+  same way, so the command in the evidence is the one you approved in the plan.
+- **Can the PR show what changed for the user?** Where the ticket changes what a
+  command prints (a report, a listing), the plan keeps what it prints before the
+  ticket, and `/flow:ship` runs it again and puts both outputs in the draft. A screen
+  is yours to capture.
 - **Does every step run the whole test suite?** No. A step's proof is the tests of what
   it changes plus the guards that are fast. The slow runs (the whole suite of a large
   project, a build, an end-to-end run) run once for the ticket, at `/flow:verify`, or
@@ -152,8 +160,8 @@ checks every phase and step move and writes the navigation log.
   behavior for you to accept, and proves parity by comparing the old and new paths.
 - **How do I know every acceptance criterion is covered?** The plan writes a table,
   **Criteria and proof**, with one row per criterion: how it is shown (the running
-  product, a test, read off the code, checked by you), by which step, with which
-  command. `/flow:verify` runs that table as written. A criterion the ticket will not
+  product, a test, read off the code, checked by you), by which step, with which of
+  its proofs. `/flow:verify` runs that table as written. A criterion the ticket will not
   show is a `gap` row with its reason, which stands once you accept it.
 - **What if the base branch moved, or I changed code after it was proven?** The runner
   records the working tree each proof ran on. `/flow:verify` fetches the base and tells

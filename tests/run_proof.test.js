@@ -140,3 +140,114 @@ test('the plan target records baseline runs in plan.md', () => {
     assert.match(text, /## Evidence\n[\s\S]*### Run \S+Z — baseline: lint\n\n- Command: `echo linted`\n- Exit code: 0/);
     assert.match(text, /- Log: `evidence\/plan-\d{8}-\d{6}\.log`/);
 });
+
+/** A step spec whose Proof holds these lines. */
+function stepWith(proof, id = '01', slug = 'x') {
+    const p = project('AB-1', [[id, slug]]);
+    const file = path.join(p.dir, 'steps', `${id}-${slug}.md`);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('\n## Evidence', `\n${proof.join('\n')}\n\n## Evidence`));
+    return { ...p, file, step: `steps/${id}-${slug}.md` };
+}
+
+test('--proof runs the command the step spec holds, character for character', () => {
+    // What a shell does to a copy: inside double quotes, $6 is a parameter and the backslash goes.
+    const cmd = `printf 'Fees collected: $6.00\\n' | grep -x 'Fees collected: \\$6.00'`;
+    const { root, dir, step } = stepWith([`1. \`${cmd}\``, '2. `echo guard`']);
+    const result = run('run_proof.js', ['AB-1', '01', '--root', root, '--proof', '1']);
+    assert.match(result.out, /Exit code: 0\n {3}Note: [^\n]*\n {3}Proof: {5}1, from steps\/01-x\.md\n/);
+    const [entry] = entriesOf(dir, step);
+    assert.ok(entry.includes(`- Command: \`${cmd}\`\n- Exit code: 0\n- Note: the exit code is the last part's (the command chains with "|")\n- Proof: 1, from steps/01-x.md\n- Duration: `), entry);
+    assert.match(entry, /^Fees collected: \$6\.00$/m);
+});
+
+test('--proof takes the exit code that passes from the spec, and --expect overrides it', () => {
+    const { root, dir, step } = stepWith(['- `grep -rn nothingHere steps-none/` — expect 2', '- `exit 3` (passes on exit code 3)']);
+    run('run_proof.js', ['AB-1', '01', '--root', root, '--proof', '1']);
+    run('run_proof.js', ['AB-1', '01', '--root', root, '--proof', '2']);
+    run('run_proof.js', ['AB-1', '01', '--root', root, '--proof', '2', '--expect', '4']);
+    const [first, second, third] = entriesOf(dir, step);
+    assert.match(first, /- Exit code: 2\n- Expected: exit code 2 \(met\)\n- Proof: 1, from steps\/01-x\.md\n/);
+    assert.match(second, /- Exit code: 3\n- Expected: exit code 3 \(met\)/);
+    assert.match(third, /- Exit code: 3\n- Expected: exit code 4 \(not met\)/);
+});
+
+test('--proof all runs every proof in order, and with --red the ones marked red first', () => {
+    const { root, dir, step } = stepWith(['1. `exit 1` — red first', '2. `echo guard`', '3. `echo new && exit 1` — red first']);
+    const red = run('run_proof.js', ['AB-1', '01', '--root', root, '--red', '--proof', 'all']);
+    assert.match(red.out, /--- 2 proofs of steps\/01-x\.md recorded, before the change ---\n {3}1: exit code 1 — expected a non-zero exit code, before the change \(met\)\n {3}3: exit code 1 — expected/);
+    const green = run('run_proof.js', ['AB-1', '01', '--root', root, '--proof', 'all']);
+    assert.equal(green.code, 0, 'a failing proof is a result, not an error');
+    assert.match(green.out, /--- 3 proofs of steps\/01-x\.md recorded ---\n {3}1: exit code 1\n {3}2: exit code 0\n {3}3: exit code 1\n/);
+    const entries = entriesOf(dir, step);
+    assert.deepEqual(entries.map((e) => `${e.split('\n')[0].replace(/Run \S+Z/, 'Run')} | ${e.match(/- Proof: (\d)/)[1]}`), [
+        '### Run — red: before the change | 1', '### Run — red: before the change | 3', '### Run | 1', '### Run | 2', '### Run | 3',
+    ]);
+});
+
+test("the ticket target takes a step's proof by <step-id>:<n>, under the criterion's label", () => {
+    const { root, dir } = stepWith(['- `echo csv`', '- `echo table`'], '02', 'overdue');
+    const result = run('run_proof.js', ['AB-1', 'ticket', '--root', root, '--label', 'AC 3: shows the fee', '--proof', '02:2']);
+    assert.match(result.out, /Evidence recorded in \.specs[\\/]AB-1[\\/]verification\.md/);
+    const [entry] = entriesOf(dir, 'verification.md');
+    assert.match(entry, /^### Run \S+Z — AC 3: shows the fee\n\n- Command: `echo table`\n- Exit code: 0\n- Proof: 2, from steps\/02-overdue\.md\n/);
+});
+
+test('--list prints the proofs with their numbers and marks, and runs nothing', () => {
+    const { root, dir, step } = stepWith(['```bash', 'node --test test/a.test.js   # red first', 'grep -rn old src/   # expect 1', 'npm run lint', '```']);
+    const result = run('run_proof.js', ['AB-1', '01', '--root', root, '--list']);
+    assert.equal(result.code, 0);
+    assert.match(result.out, /Proofs of steps\/01-x\.md[^\n]*\n {2}1\. node --test test\/a\.test\.js {3}\[red first\]\n {2}2\. grep -rn old src\/ {3}\[expect 1\]\n {2}3\. npm run lint\n$/);
+    assert.equal(entriesOf(dir, step).length, 0);
+    assert.equal(fs.existsSync(path.join(dir, 'evidence')), false);
+});
+
+test('--proof says what it could not find, and runs nothing then', () => {
+    const { root, dir, step } = stepWith(['- `echo one`', '- a screenshot saved to `assets/x.png`']);
+    const out = (...args) => {
+        const result = run('run_proof.js', ['AB-1', ...args, '--root', root]);
+        assert.equal(result.code, 1, args.join(' '));
+        return result.out;
+    };
+    assert.match(out('01', '--proof', '2'), /steps\/01-x\.md has 1 proof: --proof takes 1 to 1, or all/);
+    assert.match(out('01', '--red', '--proof', 'all'), /no proof of steps\/01-x\.md is marked "red first"/);
+    assert.match(out('01', '--proof', '1', '--cmd', 'true'), /use one of them/);
+    assert.match(out('ticket', '--proof', '1'), /name the step too: --proof <step-id>:<n>/);
+    assert.match(out('ticket', '--proof', '01:all'), /a whole-ticket entry is one proof/);
+    assert.match(out('plan', '--proof', '1'), /a baseline runs with --cmd/);
+    assert.match(out('07', '--proof', '1'), /no step spec matching 07-\*\.md/);
+    fs.writeFileSync(path.join(dir, 'steps', '03-prose.md'), '# Step 3\n\n## Proof\n\nThe suite passes.\n\n## Evidence\n');
+    assert.match(out('03', '--proof', 'all'), /no command in the Proof section of steps\/03-prose\.md/);
+    assert.equal(entriesOf(dir, step).length, 0);
+});
+
+test('--after runs the command of the plan\'s "before:" run again, as recorded', () => {
+    const { root, dir } = project();
+    fs.writeFileSync(path.join(root, 'report.txt'), 'Member  Days late\n');
+    const cmd = `cat report.txt | grep -E '^Member +Days' && echo "cost: \\$5 \`now\`"`;
+    run('run_proof.js', ['AB-1', 'plan', '--root', root, '--label', 'baseline: lint', '--cmd', 'echo linted']);
+    run('run_proof.js', ['AB-1', 'plan', '--root', root, '--label', 'before: the overdue list', '--cmd', cmd]);
+    run('run_proof.js', ['AB-1', 'plan', '--root', root, '--label', 'before: the daily sheet', '--cmd', 'echo daily']);
+    fs.writeFileSync(path.join(root, 'report.txt'), 'Member  Days late  Fee\n');
+
+    const result = run('run_proof.js', ['AB-1', 'ticket', '--root', root, '--after', 'all']);
+    assert.match(result.out, /--- 2 runs recorded as "after: …" in verification\.md/);
+    const [list, sheet] = entriesOf(dir, 'verification.md');
+    assert.ok(list.startsWith('### Run ') && list.includes(`Z — after: the overdue list\n\n- Command: \`\`${cmd}\`\`\n- Exit code: 0\n`), list);
+    assert.match(list, /^Member {2}Days late {2}Fee$/m);
+    assert.match(sheet, /Z — after: the daily sheet\n\n- Command: `echo daily`\n/);
+    const before = entriesOf(dir, 'plan.md').find((e) => e.includes('before: the overdue list'));
+    assert.match(before, /^Member {2}Days late$/m, 'the before run stays as it was');
+
+    run('run_proof.js', ['AB-1', 'ticket', '--root', root, '--after', 'The Daily Sheet']);
+    assert.equal(entriesOf(dir, 'verification.md').length, 3);
+    const refused = (...args) => {
+        const out = run('run_proof.js', ['AB-1', ...args, '--root', root]);
+        assert.equal(out.code, 1, args.join(' '));
+        return out.out;
+    };
+    assert.match(refused('ticket', '--after', 'the screen'), /holds no run labelled "before: the screen"; it holds: "the overdue list", "the daily sheet"/);
+    assert.match(refused('01', '--after', 'all'), /its target is ticket/);
+    assert.match(refused('ticket', '--after', 'all', '--cmd', 'true'), /goes with no --proof, --cmd or --red/);
+    const empty = project('AB-2');
+    assert.match(run('run_proof.js', ['AB-2', 'ticket', '--root', empty.root, '--after', 'all']).out, /plan\.md holds no run labelled "before: <what>"/);
+});

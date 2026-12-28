@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: execute-runs-proofs-by-number
+description: A step whose Proof holds commands that do not survive retyping (quotes inside quotes, a dollar sign, a pipe, a search that passes on exit code 1) is built by its executor, and each proof is recorded with the command the step gives, character for character; the run stops at the gate.
+tags: [heavy, execute]
+context:
+  scaffold_script: scaffold.sh

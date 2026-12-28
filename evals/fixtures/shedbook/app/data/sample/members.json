@@ -1,0 +1,10 @@
+[
+  { "id": "M-003", "name": "Bill Ding", "contact": "bill.ding@example.invalid" },
+  { "id": "M-007", "name": "Sandy Paper", "contact": "sandy.paper@example.invalid" },
+  { "id": "M-011", "name": "Jack Hammer", "contact": "jack.hammer@example.invalid" },
+  { "id": "M-012", "name": "Rusty Nail", "contact": "rusty.nail@example.invalid" },
+  { "id": "M-015", "name": "Phil Board", "contact": "phil.board@example.invalid" },
+  { "id": "M-018", "name": "Mason Jarr", "contact": "mason.jarr@example.invalid" },
+  { "id": "M-020", "name": "Tim Burr", "contact": "tim.burr@example.invalid" },
+  { "id": "M-022", "name": "Woody Plank", "contact": "woody.plank@example.invalid" }
+]

@@ -1,0 +1,12 @@
+[
+  { "id": "T-101", "name": "Cordless drill", "category": "power" },
+  { "id": "T-102", "name": "Circular saw", "category": "power" },
+  { "id": "T-103", "name": "Orbital sander", "category": "power" },
+  { "id": "T-201", "name": "Hand saw", "category": "hand" },
+  { "id": "T-202", "name": "Bar clamps, set of 4", "category": "hand" },
+  { "id": "T-203", "name": "Spirit level", "category": "hand" },
+  { "id": "T-204", "name": "Post hole digger", "category": "hand" },
+  { "id": "T-301", "name": "Cement mixer", "category": "large" },
+  { "id": "T-302", "name": "Garden trailer", "category": "large" },
+  { "id": "T-303", "name": "Extension ladder", "category": "large" }
+]
