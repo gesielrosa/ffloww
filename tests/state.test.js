@@ -445,7 +445,7 @@ test('the next /flow:execute approves a step at its gate, and it is done when it
     assert.deepEqual([step.status, step.head, step.gate], ['done', tree, undefined]);
     assert.equal(s.read().current_step, null);
     assert.match(fs.readFileSync(spec, 'utf8'), /^- Status: done <!--/m);
-    assert.match(fs.readFileSync(path.join(s.dir, 'state.md'), 'utf8'), /— step 01: in-progress → proven: approved by the developer's next \/flow:execute, on the code its gate showed\n- \S+ — step 01: proven → done: its change is in the commit checked out\n$/);
+    assert.match(fs.readFileSync(path.join(s.dir, 'state.md'), 'utf8'), /— step 01: in-progress → proven: approved by the developer, on the code its gate showed\n- \S+ — step 01: proven → done: its change is in the commit checked out\n$/);
     assert.equal(s.state('step', '02', 'in-progress').code, 0);
 });
 

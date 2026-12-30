@@ -86,3 +86,44 @@ test('a project that ignores .specs/ is snapshotted like any other', () => {
     assert.deepEqual(changes(root, before, snapshot(root)), ['A\tsrc/new.js']);
     assert.equal(git(repo, 'ls-tree', '-r', '--name-only', snapshot(root, { specs: true })).includes('.specs/'), false, 'ignored, so it stays out even when asked for');
 });
+
+/** Commit everything, then give the paths of a pattern a git clean filter: a command git runs while it adds them. */
+function filtered(repo, pattern, clean) {
+    fs.writeFileSync(path.join(repo, '.gitattributes'), `${pattern} filter=fixture\n`);
+    git(repo, 'add', '-A');
+    git(repo, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-q', '-m', 'track .specs');
+    git(repo, 'config', 'filter.fixture.clean', clean);
+    git(repo, 'config', 'filter.fixture.required', 'true');
+}
+
+test('a log that grows while the snapshot is taken does not cost the tree: proofs can run side by side', () => {
+    const { repo, root, dir } = gitProject();
+    const before = snapshot(root);
+    const log = path.join(dir, 'evidence', 'run.log');
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    fs.writeFileSync(log, 'started\n');
+    // The filter stands for another proof's runner: the log it writes changes after git staged it.
+    filtered(repo, '*.log', `cat && echo more >> '${path.relative(repo, log)}'`);
+    fs.appendFileSync(log, 'a line of the run\n');
+    const reasons = [];
+    const tree = snapshot(root, { failed: (why) => reasons.push(why) });
+    assert.deepEqual(reasons, []);
+    assert.match(tree, /^[0-9a-f]{40}$/);
+    assert.match(fs.readFileSync(log, 'utf8'), /more\n$/, 'the log did change under the snapshot');
+    assert.deepEqual(changes(root, before, tree), ['A\t.gitattributes'], '.specs/ is still left out');
+    assert.equal(git(repo, 'diff', '--cached', '--name-only'), '', 'nothing was staged');
+});
+
+test('a snapshot git refuses says why; outside git there is nothing to say', () => {
+    const { repo, root } = gitProject();
+    filtered(repo, 'src/new.js', 'false');
+    fs.writeFileSync(path.join(root, 'src', 'new.js'), 'const c = 3;\n');
+    const reasons = [];
+    assert.equal(snapshot(root, { failed: (why) => reasons.push(why) }), null);
+    assert.equal(reasons.length, 1);
+    assert.match(reasons[0], /^git add: (error|fatal): .*(filter|new\.js)/);
+    assert.doesNotMatch(reasons[0], /\n/);
+    const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'ffloww-plain-'));
+    assert.equal(snapshot(plain, { failed: (why) => reasons.push(why) }), null);
+    assert.equal(reasons.length, 1);
+});

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { run, project } = require('./helpers');
+const { run, project, git, gitProject } = require('./helpers');
 const { runEntries } = require('../scripts/lib/markdown');
 
 test('records an entry before Gate, with exit code and log, never grading', () => {
@@ -250,4 +250,29 @@ test('--after runs the command of the plan\'s "before:" run again, as recorded',
     assert.match(refused('ticket', '--after', 'all', '--cmd', 'true'), /goes with no --proof, --cmd or --red/);
     const empty = project('AB-2');
     assert.match(run('run_proof.js', ['AB-2', 'ticket', '--root', empty.root, '--after', 'all']).out, /plan\.md holds no run labelled "before: <what>"/);
+});
+
+test('a run whose code git could not record says so, in the entry and on the console, and does not hold a gate', () => {
+    const { repo, root, dir } = gitProject('AB-1', [['01', 'x']]);
+    const spec = path.join(dir, 'steps', '01-x.md');
+    fs.writeFileSync(spec, fs.readFileSync(spec, 'utf8').replace(/## Proof[\s\S]*?(?=\n## Evidence)/, '## Proof\n\n1. `true`\n'));
+    // A filter that fails: git refuses to add the file it applies to.
+    fs.writeFileSync(path.join(repo, '.gitattributes'), 'src/new.js filter=fixture\n');
+    git(repo, 'config', 'filter.fixture.clean', 'false');
+    git(repo, 'config', 'filter.fixture.required', 'true');
+    fs.writeFileSync(path.join(root, 'src', 'new.js'), 'const c = 3;\n');
+    const result = run('run_proof.js', ['AB-1', '01', '--root', root, '--proof', '1']);
+    assert.equal(result.code, 0);
+    assert.match(result.out, /Tree: {6}not recorded \(git add: [^\n]+\); nothing ties this run to the code/);
+    assert.match(fs.readFileSync(spec, 'utf8'), /- Duration: \S+s\n- Tree: not recorded \(git add: [^\n]+\)\n- Log: /);
+
+    const state = (...args) => run('state.js', ['AB-1', ...args, '--root', root]);
+    fs.rmSync(path.join(root, 'src', 'new.js'));
+    for (const phase of ['understand', 'explore', 'plan', 'execute']) state('phase', phase);
+    state('add-step', '01', 'X');
+    state('step', '01', 'in-progress');
+    assert.match(state('gate', '01', 'ready').out, /proof 1 recorded no code in its last run \(\S+Z\)/);
+    fs.writeFileSync(path.join(root, 'src', 'new.js'), 'const c = 3;\n');
+    assert.match(state('gate', '01', 'ready').out, /could not be read through git \(git add: [^\n]+\), so its approval is given in the session/);
+    assert.match(state('fresh').out, /\[skip\] the working tree could not be read \(git add: [^\n]+\)/);
 });

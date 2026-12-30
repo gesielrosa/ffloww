@@ -442,7 +442,7 @@ function trackSnapshots(step, from, to, take) {
         const tree = take();
         if (tree) step.base = tree;
         else delete step.base;
-        return tree ? `start snapshot ${tree.slice(0, 10)}` : 'no start snapshot: not a git work tree';
+        return tree ? `start snapshot ${tree.slice(0, 10)}` : `no start snapshot: ${take.why || 'not a git work tree'}`;
     }
     if (to === 'proven' && step.base) {
         const tree = take();
@@ -576,8 +576,8 @@ function apply(state, ticketDir, command, args, opts) {
             if (what === 'approve' && !step.gate) throw new Error(`step ${id}'s gate is not recorded as waiting on the approval alone: ${inSession}`);
             const tree = take();
             if (!tree) {
-                if (what === 'approve') throw new Error(`the working tree could not be read through git, so step ${id} cannot be checked against its gate: ${inSession}`);
-                return { changed: false, message: `step ${id}'s gate is not recorded: the working tree could not be read through git, so its approval is given in the session` };
+                if (what === 'approve') throw new Error(`the working tree could not be read through git${take.why ? ` (${take.why})` : ''}, so step ${id} cannot be checked against its gate: ${inSession}`);
+                return { changed: false, message: `step ${id}'s gate is not recorded: the working tree could not be read through git${take.why ? ` (${take.why})` : ''}, so its approval is given in the session` };
             }
             if (what === 'approve' && tree !== step.gate) {
                 const moved = exists(opts.root, step.gate) ? changes(opts.root, step.gate, tree) : null;
@@ -592,11 +592,12 @@ function apply(state, ticketDir, command, args, opts) {
                 entries.push(`step ${id}: at its gate, waiting on the approval alone (tree ${tree.slice(0, 10)})`);
                 return { changed: true, message: `step ${id}: its gate waits on the approval alone (tree ${tree.slice(0, 10)}); the developer's next /flow:execute gives it while the code stays as it is`, entries };
             }
-            // The developer ran /flow:execute again: the approval, on the code the gate showed.
+            // The developer approved, by their next /flow:execute or with a word in the session. Which
+            // of the two is the session's to know and the step's Gate to say, so the log claims neither.
             step.status = 'proven';
             delete step.gate;
             if (step.base) step.head = tree;
-            entries.push(`step ${id}: in-progress → proven: approved by the developer's next /flow:execute, on the code its gate showed`);
+            entries.push(`step ${id}: in-progress → proven: approved by the developer, on the code its gate showed`);
             let status = 'proven';
             let after = '';
             if (f.commit !== 'at-end') {
@@ -689,7 +690,7 @@ function main() {
         const state = parseState(fs.readFileSync(file, 'utf8'), { lenient: opts.command === 'normalize' });
         // One snapshot serves the whole command: nothing here changes the tree it reads.
         let tree;
-        const take = () => (tree === undefined ? (tree = snapshot(path.resolve(opts.root))) : tree);
+        const take = () => (tree === undefined ? (tree = snapshot(path.resolve(opts.root), { failed: (why) => { take.why = why; } })) : tree);
         if (opts.command === 'show') {
             const nav = navEntries(state.body);
             const now = live(state.fields, take);

@@ -130,7 +130,7 @@ function proofLines(root, ticketDir, steps, tree, stepSpec) {
     const latest = (list) => list.reduce((a, b) => (b.time >= a.time ? b : a));
     let reference = null;
 
-    const untracked = 'recorded by an earlier version of the flow, or outside git';
+    const untracked = 'recorded by an earlier version of the flow, outside git, or when git refused the snapshot';
 
     if (whole.length) {
         // The latest run of each proof is the one that stands.
@@ -170,8 +170,9 @@ function proofLines(root, ticketDir, steps, tree, stepSpec) {
 
 /** The freshness report for a ticket: the lines `state.js <ticket-id> fresh` prints. */
 function freshness(root, ticketDir, steps, stepSpec, now = new Date()) {
-    const tree = snapshot(root);
-    if (!tree) return ['[skip] not a git work tree, so neither the base nor the proofs\' trees can be read'];
+    let why = 'not a git work tree';
+    const tree = snapshot(root, { failed: (reason) => { why = `the working tree could not be read (${reason})`; } });
+    if (!tree) return [`[skip] ${why}, so neither the base nor the proofs' trees can be read`];
     return [...baseLines(root, now), ...proofLines(root, ticketDir, steps, tree, stepSpec)];
 }
 

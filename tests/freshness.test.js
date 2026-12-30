@@ -112,7 +112,7 @@ test('fresh tells the proofs that ran on the working tree as it is from the ones
     // An entry an earlier version recorded carries no tree.
     const file = path.join(dir, 'verification.md');
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('## Gate', '### Run 2026-01-01T00:00:00Z — AC 3: old\n\n- Command: `true`\n- Exit code: 0\n\n## Gate'));
-    assert.match(fresh(), /\nProven: 2 of 3 whole-ticket proofs ran on the working tree as it is now; 1 carries no tree \(recorded by an earlier version of the flow, or outside git\)$/);
+    assert.match(fresh(), /\nProven: 2 of 3 whole-ticket proofs ran on the working tree as it is now; 1 carries no tree \(recorded by an earlier version of the flow, outside git, or when git refused the snapshot\)$/);
 });
 
 test('a record from before the runner stamped trees is unknown, never stale', () => {
@@ -120,10 +120,10 @@ test('a record from before the runner stamped trees is unknown, never stale', ()
     const entry = (label) => `### Run 2026-01-01T00:00:00Z${label}\n\n- Command: \`true\`\n- Exit code: 0\n\n`;
     const step = path.join(dir, 'steps', '01-exporter.md');
     fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('## Gate', `${entry('')}## Gate`));
-    assert.match(fresh(), /\nProven: unknown: no whole-ticket run yet, and the latest step run \(step 01, 2026-01-01T00:00:00Z\) carries no tree \(recorded by an earlier version of the flow, or outside git\)$/);
+    assert.match(fresh(), /\nProven: unknown: no whole-ticket run yet, and the latest step run \(step 01, 2026-01-01T00:00:00Z\) carries no tree \(recorded by an earlier version of the flow, outside git, or when git refused the snapshot\)$/);
     fs.writeFileSync(path.join(dir, 'verification.md'), `# Verification\n\n## Evidence\n\n${entry(' — AC 1: old')}${entry(' — AC 2: old')}## Gate\n`);
     const report = fresh();
-    assert.match(report, /\nProven: unknown: the whole-ticket proofs \(verification\.md, 2\) carry no tree \(recorded by an earlier version of the flow, or outside git\)$/);
+    assert.match(report, /\nProven: unknown: the whole-ticket proofs \(verification\.md, 2\) carry no tree \(recorded by an earlier version of the flow, outside git, or when git refused the snapshot\)$/);
     assert.doesNotMatch(report, /Changed since|earlier tree/);
 });
 

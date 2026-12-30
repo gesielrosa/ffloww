@@ -272,7 +272,9 @@ In a git work tree each entry also carries the **tree** the proof ran on: a snap
 the working tree as the run left it, `.specs/` and ignored files aside. That is what
 lets `state.js fresh` tell a proof of the code as it is from a proof of an earlier
 state of it, whether or not anything was committed in between. Taking it costs a
-fraction of a second per run.
+fraction of a second per run. Proofs may run side by side: the logs they write do not
+get in the way of each other's snapshot. When git refuses one, the entry says so with
+git's own words (`Tree: not recorded (…)`), and a gate does not take that run.
 
 A proof's exit code is its verdict: each proof command exits non-zero exactly when its
 criterion fails. The runner records what the proof was expected to do beside what it

@@ -300,7 +300,8 @@ async function runProof({ ticket, target, cmd, label, root, tail, timeout, expec
     const finished = new Date();
     const seconds = ((finished - started) / 1000).toFixed(1);
     // The working tree as the run left it, .specs/ and ignored files aside: what this evidence is about.
-    const tree = snapshot(path.resolve(root));
+    let refused = null;
+    const tree = snapshot(path.resolve(root), { failed: (why) => { refused = redact(why).text; } });
     const treeSeconds = (new Date() - finished) / 1000;
     const commit = tree ? head(path.resolve(root)) : null;
 
@@ -357,6 +358,7 @@ async function runProof({ ticket, target, cmd, label, root, tail, timeout, expec
         ...(source ? [`- Proof: ${source.n}, from ${source.spec}`] : []),
         `- Duration: ${seconds}s`,
         ...(tree ? [`- Tree: ${inlineCode(tree)}${commit ? ` (HEAD ${inlineCode(commit)})` : ''}`] : []),
+        ...(refused ? [`- Tree: not recorded (${refused})`] : []),
         `- Log: ${inlineCode(logRel)} (${plural(lines.length, 'line')})`,
         ...(redacted > 0 ? [`- Redacted: ${plural(redacted, 'secret')}`] : []),
         '',
@@ -366,7 +368,7 @@ async function runProof({ ticket, target, cmd, label, root, tail, timeout, expec
     ];
     appendEvidence(found.file, entry);
 
-    return { specFile: found.file, logFile, exit, expected, notes, seconds, tree, treeSeconds, total: lines.length, excerpt, command: shown.text, redacted, source };
+    return { specFile: found.file, logFile, exit, expected, notes, seconds, tree, refused, treeSeconds, total: lines.length, excerpt, command: shown.text, redacted, source };
 }
 
 /**
@@ -493,6 +495,7 @@ function report(run, root, tail) {
     console.log(`   Duration:  ${run.seconds}s`);
     console.log(`   Log:       ${path.relative(root, run.logFile)} (${plural(run.total, 'line')})`);
     if (run.redacted > 0) console.log(`   Redacted:  ${plural(run.redacted, 'secret')}`);
+    if (run.refused) console.log(`   Tree:      not recorded (${run.refused}); nothing ties this run to the code, so run the proof again before its gate`);
     // Said only when it costs something: the tree is read after every run.
     if (run.treeSeconds >= 2) console.log(`   Tree:      recorded in ${run.treeSeconds.toFixed(1)}s; git reads every untracked file it does not ignore, so ignoring build output keeps this short`);
     const shown = run.excerpt.slice(-tail);

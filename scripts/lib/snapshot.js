@@ -18,15 +18,24 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-/** Run git in a directory: its trimmed stdout, or null when it fails. */
-function git(cwd, args, env) {
+/** Run git in a directory: { out, why }, its trimmed stdout, or null and the line that says what failed. */
+function run(cwd, args, env) {
     const result = spawnSync('git', args, {
         cwd,
         encoding: 'utf8',
         env: env ? { ...process.env, ...env } : process.env,
         maxBuffer: 64 * 1024 * 1024,
     });
-    return result.status === 0 ? String(result.stdout).trim() : null;
+    if (result.status === 0) return { out: String(result.stdout).trim(), why: null };
+    // Warnings may come first; the reason is on the line git marks as one.
+    const said = String(result.stderr || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const reason = said.find((line) => /^(error|fatal):/.test(line)) || said[0] || (result.error ? result.error.message : `exit code ${result.status}`);
+    return { out: null, why: `git ${args[0]}: ${reason}` };
+}
+
+/** Run git in a directory: its trimmed stdout, or null when it fails. */
+function git(cwd, args) {
+    return run(cwd, args).out;
 }
 
 /** A new folder for the temporary index: the system's temp folder, or the git folder where that one is closed. */
@@ -45,10 +54,16 @@ function scratch(gitDir) {
  * The tree id of the working tree under the repository that holds `root`, or null:
  * outside git, or when the snapshot cannot be taken. It never throws, so a step starts
  * with or without one. `specs: true` keeps .specs/ in the tree, for a merge dry run,
- * where the tree stands for everything a commit of the work would hold.
+ * where the tree stands for everything a commit of the work would hold. `failed` hears
+ * why a snapshot could not be taken inside a repository; outside git there is no why.
  */
-function snapshot(root, { specs: keepSpecs = false } = {}) {
+function snapshot(root, { specs: keepSpecs = false, failed = () => {} } = {}) {
     let dir = null;
+    const build = (args, env) => {
+        const { out, why } = run(root, args, env);
+        if (out === null) failed(why);
+        return out;
+    };
     try {
         // One call for both: the index's path, then the project's folder inside the repository ('' at its top).
         const located = git(root, ['rev-parse', '--git-path', 'index', '--show-prefix']);
@@ -56,7 +71,10 @@ function snapshot(root, { specs: keepSpecs = false } = {}) {
         const [index, prefix = ''] = located.split('\n');
         const real = path.resolve(root, index);
         dir = scratch(path.dirname(real));
-        if (!dir) return null;
+        if (!dir) {
+            failed('no folder to build the snapshot in');
+            return null;
+        }
         const env = { GIT_INDEX_FILE: path.join(dir, 'index') };
         // Starting from the project's index keeps its stat cache, so only changed files are read.
         // The copy keeps the index's own time too: git re-reads any file as new as its index,
@@ -68,11 +86,14 @@ function snapshot(root, { specs: keepSpecs = false } = {}) {
         }
         // .specs/ is taken out after the add, never named in it: where the project ignores
         // .specs/, git refuses an add whose pathspec names an ignored path, even to exclude it.
-        if (git(root, ['add', '-A', '--', ':(top)'], env) === null) return null;
-        if (!keepSpecs && git(root, ['rm', '-r', '--cached', '-q', '--ignore-unmatch', '--', `:(top)${prefix}.specs`], env) === null) return null;
-        const tree = git(root, ['write-tree'], env);
+        if (build(['add', '-A', '--', ':(top)'], env) === null) return null;
+        // -f, since git otherwise keeps a file that changed after it was added, and a proof
+        // running beside this one writes its log there. Only the temporary index loses it.
+        if (!keepSpecs && build(['rm', '-r', '-f', '--cached', '-q', '--ignore-unmatch', '--', `:(top)${prefix}.specs`], env) === null) return null;
+        const tree = build(['write-tree'], env);
         return tree && /^[0-9a-f]{40,64}$/.test(tree) ? tree : null;
-    } catch {
+    } catch (err) {
+        failed(err.message);
         return null;
     } finally {
         if (dir) fs.rmSync(dir, { recursive: true, force: true });

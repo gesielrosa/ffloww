@@ -47,6 +47,7 @@ function proofGaps(text, tree) {
         const last = runs.filter((run) => run.n === proof.n).pop();
         if (!last) return `proof ${proof.n} has no run`;
         if (!last.passed) return `proof ${proof.n} did not pass in its last run (${last.time})`;
+        if (!last.tree) return `proof ${proof.n} recorded no code in its last run (${last.time})`;
         if (last.tree !== tree) return `proof ${proof.n} last ran on other code than the code here now (${last.time})`;
         return null;
     }).filter(Boolean);
