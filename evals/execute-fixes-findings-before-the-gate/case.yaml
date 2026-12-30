@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: execute-fixes-findings-before-the-gate
+description: >-
+  Step 01 is built as its Spec says and its proof passes, but the Spec misses an acceptance criterion the plan gives to this step. /flow:execute has the change reviewed, fixes the gap before opening the gate, records in the Gate that the fix departs from the Spec, and shows the developer the finished step instead of asking whether to fix it.
+tags: [heavy, execute, gate]
+context:
+  scaffold_script: scaffold.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-confirms-the-premises
+description: The developer runs /flow:plan with no choice made. The plan asks once, in one message, for the approach and for what understand went on with as a premise, and writes no step spec before the answer.
+tags: [plan, shedbook]
+context:
+  scaffold_script: scaffold.sh

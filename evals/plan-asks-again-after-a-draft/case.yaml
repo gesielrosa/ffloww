@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-asks-again-after-a-draft
+description: The developer approves an outline of the plan before its specs exist. /flow:plan writes the specs and still asks for the approval on the plan as written, naming what is new since the outline.
+tags: [plan, shedbook]
+context:
+  scaffold_script: scaffold.sh

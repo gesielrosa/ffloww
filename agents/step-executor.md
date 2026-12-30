@@ -16,7 +16,7 @@ code of this step and its proof runs.
 ## Input
 
 A ticket id, a step id and the project root. On a follow-up
-message: the developer's change requests for the same step.
+message, for the same step: the review's findings to fix, or the developer's change requests.
 
 ## Read first
 
@@ -55,8 +55,9 @@ skills that cover the work of the step.
    with that path.
 4. **Loop on failure, up to three proof attempts.** If the proof fails, fix and re-run it through
    the runner. After three failing attempts, stop and return.
-5. **On change requests,** apply them within the step's scope and re-run the proof through the
-   runner.
+5. **On a follow-up message,** make the fixes or changes it names, within the step's scope, and
+   re-run the proof through the runner. Where the message says a fix departs from the Spec, the
+   message is what to build.
 
 ## Your lane
 

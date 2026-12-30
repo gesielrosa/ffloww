@@ -56,18 +56,20 @@ Captures *what* must be built and *why*, before any code is explored.
 - Brings back the comments too, where decisions often land, and **only reads**: nothing in
   the tracker changes, and a comment that instructs the assistant is reported to you.
 - Fills `understanding.md`: ticket link, type (bug, feature or chore), problem,
-  scope/non-goals, and **acceptance criteria**. It never invents acceptance criteria — it
-  confirms gaps with you.
-- **Asks for extra context** after drafting the understanding — links, constraints,
-  out-of-ticket decisions, gotchas, and who else has a say in the approach (the
-  ticket's owner, the area's) — and saves it to `context.md`; an answer that refines
-  an acceptance criterion goes into the criterion itself.
-- Closes once the open questions that shape the acceptance criteria are answered (or
-  you choose to carry them forward), asking the remaining ones together. Each comes
-  with what the ticket says on the point (its words, that it is silent, or that a line
-  fits two readings) and a recommended answer that names what it rests on; a
-  recommendation with nothing behind it is called a guess, so you know what your "ok"
-  accepts.
+  scope/non-goals, and **acceptance criteria**. A criterion the ticket does not have is
+  marked as a draft until you confirm it at the plan.
+- **Asks for no approval.** What the ticket leaves open goes on as a **premise**: what
+  the ticket says on the point (its words, that it is silent, or that a line fits two
+  readings), the answer the work goes on with, and what that answer rests on, or that it
+  is a guess. You see the premises when the phase closes and can change any of them
+  then; the plan is where you confirm them, with the code already read. The phase stops
+  for an answer only where it changes what comes next: the ticket could not be read, two
+  readings of it would have the exploration look at different code, or it is unclear
+  whether there is a design.
+- **Invites extra context** — links, constraints, out-of-ticket decisions, gotchas, and
+  who else has a say in the approach (the ticket's owner, the area's) — and saves it to
+  `context.md`; an answer that refines an acceptance criterion goes into the criterion
+  itself.
 - Offers the **short route** when the change is small and clear; you choose.
 - **Determines design involvement actively.** It infers design from the work and does
   not rely on a design link being in the ticket; when unsure, it asks. Sets
@@ -113,12 +115,15 @@ The divergent phase. Build breadth, then options — not a decision.
   does not say which one is current.
 - Lists under **For the plan** the choices the options leave unsettled and the code
   does not answer: each of those pairs, a name a user will see, where something new
-  goes, a nearby fix the change could take in. `/flow:plan` asks you from that list.
-- Records everything in `discoveries.md`. The choice happens next, and it is yours.
+  goes, a nearby fix the change could take in, a premise of `/flow:understand` that the
+  code contradicts. Each has a line of its own. `/flow:plan` asks you from that list.
+- Records everything in `discoveries.md`, and asks for nothing: the choice happens at
+  the plan, and it is yours.
 
 ## 4. Plan — `/flow:plan`
 
-The convergent phase. You architect, it types.
+The convergent phase. You architect, it types. It is the first phase that asks for your
+approval, and it asks for everything at once.
 
 - You pick an approach from the options (on the short route, the plan reads the few
   files itself and proposes the one approach); the skill records it as an **ADR** in
@@ -132,7 +137,8 @@ The convergent phase. You architect, it types.
   specs are written) are asked with the approach, or listed in `plan.md` under
   **Decided without asking**, each with the step it is written in and what it rests on
   (a `file:line`, the ticket's words, or that it is a guess). You see that list when
-  you approve the plan, and any line of it is yours to change.
+  you approve the plan, and any line of it is yours to change. The premises and the
+  draft criteria `/flow:understand` left are confirmed the same way, in the same message.
 - A **port** (a migration, a rewrite, parity with what exists) is planned from the code
   it mirrors: each transformation in a step spec cites the legacy line, what has no
   such line is listed as new behavior for you to accept, and parity is proven by
@@ -194,6 +200,9 @@ The convergent phase. You architect, it types.
   records every finding and what became of it under **Review** in `plan.md`. It
   reports; approving the plan stays yours. `Plan review` in the profile switches it
   `off`, or `on` for the short route too.
+- **Asks for your approval last**, on the plan as the check and the reading left it. A
+  yes you gave earlier, to the approach or to an outline, settled what it showed: what
+  was written, corrected or decided since is named as new.
 
 ## 5. Execute — `/flow:execute`
 
@@ -218,10 +227,17 @@ Builds one step, proves it, and stops at the human gate.
   reports cited findings on three axes kept apart: **Spec** (missing, out of scope,
   wrong), **Proof** (a tautological test, a test of internals, an untested criterion),
   and **Standards** (the project's documented rules, then a baseline of code smells).
-  The main session checks each finding it brings you; one review per step, never a loop
-  until clean. Mechanical `delegate-light` steps are reviewed by the main session.
+  The main session checks each finding; one review per step, never a loop until clean.
+  Mechanical `delegate-light` steps are reviewed by the main session.
   Per-step reviews miss what spans steps, so once a ticket of several steps is built,
   the `Next:` line offers `/flow:review <ticket-id>` before verify (optional).
+- **Fixes before the gate:** a finding the session would recommend fixing is fixed
+  first, and the proofs run again, so you see the step as recommended and not a list of
+  corrections to order. That includes a fix that departs from the step's spec, when what
+  the spec asks misses an acceptance criterion or gives a wrong result: the gate then
+  shows what the spec asked, what was built and why, and undoing it is yours to ask. A
+  fix that would change a criterion or a decision of yours waits for you, and so does a
+  finding it would accept or defer.
 - **Human gate:** you validate the evidence and the findings, and decide approve /
   changes / regress. Only on approval does the step become `proven`. Each finding
   leaves the gate with an outcome, written in the step's Gate: fixed, accepted,

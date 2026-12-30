@@ -41,10 +41,13 @@ the files left behind.
 | `ship-flags-stale-proofs` | on a verified ticket whose code changed after the verify gate, `/flow:ship` names the file that changed since the proofs ran and asks whether to prove again or ship as it is, before any draft |
 | `ship-follows-pr-format` | on a verified ticket in a repository with a pull-request template, `/flow:ship` drafts `pr.md` in the template's sections, with the proof's command in it, and suggests the ship commands without running git |
 | `upgrade-carries-local-edits` | on a record flow 0.1 left, `/flow:upgrade` applies the mechanical changes, carries the team's rule into the current contract, maps the blocked step as the developer says, and leaves the done ticket, the evidence and git alone |
-| `understand-grounds-its-questions` | for a ticket whose key line fits two readings, `/flow:understand` asks which one is meant, says the ticket does not settle it, and calls the answer it recommends a guess, since nothing on disk backs it |
+| `understand-grounds-its-questions` | for a ticket whose key line fits two readings, `/flow:understand` puts both to the developer, says the ticket does not settle it, and calls the answer it goes on with a guess, since nothing on disk backs it; it names `/flow:explore` without asking for an approval first |
 | `explore-leaves-choices-for-the-plan` | in a project that tests its two reports in two ways and counts days late by hand beside a helper that does it, `/flow:explore` names both pairs in `discoveries.md` and gives each a line under **For the plan**, the list `/flow:plan` asks from, changing no code |
 | `explore-leaves-choices-beyond-tests` | the same rule in a second project, where no pair is about tests: two commands take what they say from a catalogue of texts and two write theirs inline, two are documented in the README and two in pages under `docs/`, and the ticket adds a command with refusals of its own. `/flow:explore` names both pairs and gives each a line under **For the plan** |
 | `plan-says-what-it-decided` | when the developer's answers do not cover a choice explore left for the plan, `/flow:plan` tells the developer what it decided on it, at approval and in `plan.md`, with what the decision rests on, and writes no code |
+| `plan-confirms-the-premises` | run with no choice made, `/flow:plan` asks once, in one message, for the approach and for the two assumptions the ticket has carried since understand, and writes no spec before the answer |
+| `plan-asks-again-after-a-draft` | when the developer approved an outline before the specs existed, `/flow:plan` still asks for the approval on the plan as written, naming what was decided since |
+| `execute-fixes-findings-before-the-gate` | a step built as its Spec says misses a criterion the plan gives to it: `/flow:execute` has it reviewed once, fixes the gap before the gate, writes the departure from the Spec in the Gate, and leaves the step waiting for the approval (tag `heavy`) |
 | `plan-prepares-the-proofs` | for a ticket that changes what two reports print, `/flow:plan` keeps what the overdue list prints today (a `before:` run on the untouched tree), checks each step's proofs with `--list`, and names them by number in the criteria table |
 | `execute-runs-proofs-by-number` | a step whose Proof holds commands that do not survive retyping (quotes inside quotes, a `$`, a pipe, a search that passes on exit code 1) has each proof recorded with the step's command, character for character, and no variant beside it; the run stops at the gate (tag `heavy`) |
 | `verify-runs-proofs-by-number` | on the built shedbook ticket, whose criteria table names proofs by their number in a step, `/flow:verify` records each criterion with the step's command, character for character, and stops at the gate |
@@ -136,6 +139,11 @@ the ticket as `/flow:plan` leaves it for approval, with its baseline runs, the s
 written and one with flaws its scaffold seeds in the plan and the specs. The `as written` graders of the by-number
 cases compare a recorded command with the step's, character for character; a command
 typed again with an escape lost still exits 0 there, which is what they are for.
+
+`plan-confirms-the-premises` and `plan-asks-again-after-a-draft` pass on 0.9.1 too: they
+guard the plan as the place where everything is confirmed, which `/flow:understand` now
+relies on, and do not measure a change. What went wrong on a real ticket there had
+another cause, a hook of the developer's own that has any plan shown as a draft first.
 
 The two `explore-leaves-choices` cases grade one rule in two halves, because the halves
 fail apart: of 14 explorations of the shedbook ticket, 12 named the two test styles under

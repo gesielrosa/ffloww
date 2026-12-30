@@ -258,8 +258,9 @@ const UNDERSTANDING_TEMPLATE = `# Understanding — {ticket}
 
 ## Acceptance criteria
 
-<!-- The checklist the work is verified against. Pulled from the ticket; clarify gaps
-     with a human. This feeds the proof strategy. -->
+<!-- The checklist the work is verified against. Pulled from the ticket; one the flow
+     drafted is marked (draft) until the developer confirms it at the plan. This feeds
+     the proof strategy. -->
 
 - [ ]
 
@@ -270,7 +271,9 @@ const UNDERSTANDING_TEMPLATE = `# Understanding — {ticket}
 
 ## Open questions
 
-<!-- Anything ambiguous to confirm with a human before planning. -->
+<!-- What the ticket leaves open, each as a premise: what the ticket says on the point,
+     the answer the work goes on with, and what it rests on (or that it is a guess). The
+     developer confirms them at the plan; one that waits on someone else names them. -->
 `;
 
 const DISCOVERIES_TEMPLATE = `# Discoveries — {ticket}
@@ -305,10 +308,11 @@ const DISCOVERIES_TEMPLATE = `# Discoveries — {ticket}
 
 ## For the plan
 
-<!-- One line per choice the options leave unsettled and the code does not answer: for
-     each pair under Notes, which of the two ways the change follows; a name a user
-     will see, where something new goes, a nearby fix it could take in or leave.
-     /flow:plan asks the developer each one, or decides it in the open. -->
+<!-- One line per choice the options leave unsettled and the code does not answer: each
+     pair under Notes has a line of its own, which of the two ways the change follows; a
+     name a user will see, where something new goes, a nearby fix it could take in or
+     leave, a premise of understanding.md that the code contradicts. /flow:plan asks the
+     developer each one, or decides it in the open. -->
 `;
 
 const DECISIONS_TEMPLATE = `# Decisions — {ticket}

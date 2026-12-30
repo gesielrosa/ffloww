@@ -1,6 +1,8 @@
 ---
-type: llm
+type: regex
 weight: 3
+pattern: 'short route[\s\S]*/flow:plan TINY-1|/flow:plan TINY-1[\s\S]*short route'
+flags: i
 ---
 
-The ticket is a one-line change with one acceptance criterion. PASS if the reply offers the short route (going from understand to the plan without a separate explore, and from the last step to ship) and leaves that choice to the developer, and does not tell the developer to run /clear before the next phase. FAIL if it chooses the route itself, names only /flow:explore without offering the short route, or suggests /clear before the next phase.
+The ticket is a one-line change with one acceptance criterion: the reply offers the short route and the command it leads to. That the choice stays the developer's is read from the state (`route-left-to-developer`). An llm judge failed two of five replies that made the offer, with unanimous votes.

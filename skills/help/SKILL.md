@@ -112,6 +112,11 @@ checks every phase and step move and writes the navigation log.
 - **Do I have to use every phase?** No. Design is conditional, and a small, clear change
   can take the short route (understand → plan → execute → ship): `/flow:understand`
   offers it and you choose. You can also skip, repeat, or regress.
+- **Where does the flow ask for my approval?** At the plan, then at each step's gate
+  and at `/flow:verify`. `/flow:understand` and `/flow:explore` ask for none:
+  what the ticket leaves open goes on as a premise you can change when you like, and
+  `/flow:plan` puts all of them to you in one message, with the approach. They stop for an
+  answer only when it changes what comes next, like a ticket they could not read.
 - **What if the plan turns out wrong mid-execution?** Regress to `/flow:plan`; the reason
   is logged in the navigation log and `decisions.md`.
 - **How do I add context that isn't in the ticket?** `/flow:context`, anytime, or when
@@ -147,7 +152,12 @@ checks every phase and step move and writes the navigation log.
   project, a build, an end-to-end run) run once for the ticket, at `/flow:verify`, or
   in the last step on the short route. You say where fast ends (`Fast ends at` in
   `.specs/PROJECT.md`).
-- **What happens to a review finding I do not fix now?** It leaves the gate with an
+- **Do I have to order the fixes the review asks for?** No. What the session would
+  recommend fixing is fixed before the gate, and the proofs run again. When the fix
+  departs from the step's spec, because the spec missed a criterion, the gate shows what
+  it asked, what was built and why, and you can have it undone. A fix that would change a
+  criterion or a decision of yours waits for your answer.
+- **What happens to a review finding that is not fixed?** It leaves the gate with an
   outcome, written in the step's Gate: fixed, accepted, rejected, or deferred to a
   later step. A deferred one is written into that step's spec as a check of its own,
   so the step that inherits it has to build and prove it.

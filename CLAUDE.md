@@ -154,7 +154,23 @@ human converges and decides.**
   being built and one waiting at its gate, so the difference is a mark the script
   writes, never one a new session infers, and `nextMove()` reads it against the working
   tree in `show` and in the SessionStart hook (`approve step NN`, or `continue` once
-  the code moved). The rule is the execute phase's, so the contract is unchanged.
+  the code moved). The rule is the execute phase's, so the contract is unchanged. The log
+  says "approved by the developer" and not how: on the first real ticket the session also
+  ran `gate approve` after an answer in the chat, and four of eight steps were logged as
+  approved by a command nobody had typed. How is in the step's Gate.
+- **What the review finds is fixed before the gate.** On that ticket the developer
+  answered "do what you recommend" at each of the first seven steps, and three of their
+  gates opened a second time for it. Two of those three fixes changed what the step's spec
+  asked, since the spec missed a criterion, so a rule for fixes within the spec alone
+  would have saved one round of the three. So `/flow:execute` fixes what it would
+  recommend fixing, a departure from the spec included, and the gate shows each departure:
+  what the spec asked, what was built, why. The developer still decides what they decided
+  before: a criterion, an entry of `decisions.md`, a result a user would see that nothing
+  on disk settles, and each finding the session would accept or defer. The saving is one
+  wait per such step (10 to 33 minutes of the 322 that ticket's build took), not proof
+  time: the fix and its proofs run either way. On a step whose spec misses a criterion
+  (`execute-fixes-findings-before-the-gate`), 0.9.1 fixed it before the gate in 1 run of
+  3 and brought it to the developer as a question in the other two; now 3 of 3.
 - **Evidence is recorded by a script, not retyped.** `run_proof.js` runs each proof
   command, saves the full log under `.specs/<ticket-id>/evidence/`, and appends command,
   exit code, and last lines to the step spec (or, for the target `ticket`, to
@@ -176,7 +192,8 @@ human converges and decides.**
   number. An entry run by number carries a `Proof:` line after its result; `--cmd`
   stays for baselines, whole-ticket runs no step holds and a check made for the
   occasion, recorded without it. `--proof all` is one call, so a step costs fewer
-  executor turns than before, not more.
+  executor turns than before, not more. (On the first real ticket the executors used it in
+  4 of 61 runner calls; they run proofs one by one, or side by side.)
 - **What a command prints before the ticket is kept while it still exists.** The
   rehearsal's PR draft described a new column in words; the reviewer of a visible
   change looks for the two outputs. The untouched tree is the only moment the old one
@@ -205,6 +222,17 @@ human converges and decides.**
   proof command once on the untouched tree (the baseline, target `plan`, recorded in
   `plan.md`) and marks `red first` only the proofs of new behavior that are fast enough
   to run twice, the developer saying what fast is; guards and slow proofs run once.
+- **A snapshot survives what runs beside it.** Four real tickets lost the `Tree:` of 42
+  runs, all of them among the 152 that overlapped another run and none of the 641 that ran
+  alone. In a project that versions `.specs/`, the snapshot adds everything and takes
+  `.specs/` out, and `git rm --cached` refuses a file that changed in between: the log
+  another runner was writing. The first version hid git's error, so the ticket's retro
+  proposed a second try, which measured 15 of 30; `-f`, on the temporary index alone, gives
+  30 of 30. Since 0.9.0 a gate needs the tree, so each loss cost a proof run again. A
+  snapshot git still refuses now says so in the entry and on the console
+  (`Tree: not recorded (<git's line>)`), and `gate.js` names a run without a tree for what
+  it is instead of calling it other code. Entries are appended without a lock; 94 runs side
+  by side lost none.
 - **Evidence is about a tree.** A ticket's proofs ran on a base that was 48 commits behind
   by the time it shipped, 99 a day later, and its code changed after the verify gate with
   only a partial re-proof. So `run_proof.js` stamps each entry with the working tree the
@@ -246,6 +274,21 @@ human converges and decides.**
   fact: a behavior by a probe kept under `.specs/<ticket-id>/spike/`, an absence by a
   search of the whole repository; one it could not check is marked `unverified`. Only
   deciding claims pay this, so the map's other claims still rest on lines read.
+- **The plan is where the developer approves first.** Nothing in the flow named an
+  approval in understand, but its skill had each draft criterion confirmed and ended the
+  turn on every open question, so the maintainer met one there on every ticket. Four real
+  tickets show what it bought: answered at understand, 21 of 21 recommendations came back
+  as a plain "ok"; carried to the plan, with the code read and options measured, 3 of 14
+  were changed by the developer and one of 9 by a measurement of explore. So
+  `/flow:understand` writes what the ticket leaves open as a premise (what the ticket
+  says, the answer the work goes on with, its basis), draft criteria stay marked, and
+  `/flow:plan` puts all of it to the developer in one message with the approach. It still
+  stops where the answer changes what the next phase does: a ticket it could not read, two
+  readings that send explore to different code, whether there is a design. The approval
+  itself comes last, on the plan as the check and the cold reading left it: in the first
+  real ticket on 0.9.1 the yes was given to an outline (a hook of the maintainer's own
+  setup has any plan shown as a draft first), 13 choices were made after it, and one of
+  them was reversed at a gate. An earlier yes settles what it showed and nothing since.
 - **What the plan decides alone reaches the developer, and a recommendation says what
   it rests on.** A run of the whole flow on a fixture whose developer's knowledge was
   written down first (`evals/fixtures/shedbook/developer.md`) showed both. Explore left
@@ -282,7 +325,11 @@ human converges and decides.**
   documented) 0.9.0 already named and listed both pairs, 6 runs of 6, and still does:
   that case guards the rule and does not measure the change. Not measured: an
   exploration large enough to dispatch mappers (no run did), and the skill's edit
-  apart from the template's.
+  apart from the template's. On real tickets it held for one of two: with seven pairs the
+  list had one line, "Each pair above: which of the two ways", and how the page is told of
+  a change was then decided inside a step, on no list. So the skill and the template ask
+  for a line per pair and say why one line for all does not serve; no fixture has that
+  many pairs, so this is unmeasured.
 - **A plan is read cold before it is approved.** Every later review compares the work
   with the plan (a step's reviewer with its spec, verify with the criteria table), so
   what is wrong in the plan passes all of them, and its author reads it with the
@@ -469,5 +516,7 @@ the approval alone approved by the developer's next `/flow:execute` (recorded an
 checked by the state script; anything pending keeps the step open), and a plan checked
 against the disk and read cold by `flow:plan-reviewer` before the developer approves
 it, and each pair of ways `/flow:explore` names listed for the plan (a step of its own,
-over what the change writes beside its behavior). Next: a run of the runner on a real
+over what the change writes beside its behavior), and, from the first real ticket on
+0.9.1, snapshots that hold with proofs side by side, the review's fixes made before the
+gate, and one approval at the plan, understand going on with premises. Next: a run of the runner on a real
 Windows machine (Git Bash found, output through pipes), which the tests here cannot give.

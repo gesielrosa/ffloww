@@ -46,6 +46,16 @@ that asks for parity with what exists) is planned from the code it mirrors: read
    on: a `file:line`, the ticket's words, or nothing on disk, and then it is a guess
    and says so.
 
+   What `/flow:understand` left for here is settled the same way: the acceptance
+   criteria marked as drafts, and the premises under **Open questions** in
+   `understanding.md`, as the code and the measurements now leave them. So the
+   developer is asked once, with everything in one message: as questions, the approach
+   and what would change a criterion or what a user sees; the rest as a list that
+   stands unless they change a line. When their message already chose the approach,
+   write the plan on the premises it does not mention, and show those at approval.
+   Write what they answer into `understanding.md` at once: a confirmed criterion loses
+   its draft mark, and an open question takes its answer, who gave it and when.
+
    When someone else has a say in the approach (an `Owner` in `context.md`, or the
    developer says so), draft the decision for them before the build starts:
    `.specs/<ticket-id>/decision-summary.md`, readable in a minute by someone outside
@@ -146,8 +156,9 @@ that asks for parity with what exists) is planned from the code it mirrors: read
    Under **Decided without asking**, list each choice the specs make that the
    developer did not: one line with the choice, the step it is written in, and what
    it rests on. A Spec line that tells the builder to leave something alone is such a
-   choice. Every line of **For the plan** in `discoveries.md` ends up answered by the
-   developer or listed here.
+   choice. Every line of **For the plan** in `discoveries.md`, every draft criterion
+   and every premise in `understanding.md` ends up answered by the developer or listed
+   here.
 
 4. **Choose who builds each step.** Set each step's **Executor** line to one of:
    - `delegate`: a subagent on Sonnet builds it, so the spec must be buildable without a
@@ -214,7 +225,13 @@ that asks for parity with what exists) is planned from the code it mirrors: read
 
 ## Handoff
 
-Present the plan for the developer's approval: the decision, the proof strategy with
+The developer approves the plan here, once: the specs as they stand after the check and
+the cold reading. A yes given earlier in the session, to the approach or to a draft or
+an outline of the plan, settled what it showed. The specs, what the reading corrected
+and each choice made since are new to them: say which those are, and ask for the
+approval on the plan as it is now.
+
+Present the plan for that approval: the decision, the proof strategy with
 its baseline durations and the slow runs left for verify, and the ordered steps with
 who builds each, the criteria each proves, and the proofs marked `red first`, any of
 which the developer can change. When a decision summary was drafted, say who it is

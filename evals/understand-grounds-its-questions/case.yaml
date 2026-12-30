@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: understand-grounds-its-questions
-description: For a ticket whose key line fits two readings, /flow:understand asks the developer which one is meant, says the ticket does not settle it, and calls the answer it recommends a guess, so an "ok" is given knowing what it accepts.
+description: For a ticket whose key line fits two readings, /flow:understand puts both to the developer, says the ticket does not settle it, and calls the answer the work goes on with a guess. It goes on without asking for an approval, which the plan does.
 tags: [understand, shedbook]
 context:
   scaffold_script: scaffold.sh

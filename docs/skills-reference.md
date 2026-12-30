@@ -31,12 +31,13 @@ run git that writes.
   your link, the profile's `Tracker`, what the repository shows, the only tracker within
   reach when its ticket fits, or by asking you), with
   whatever the session reaches or from your paste; captures its type, problem, scope (for
-  a bug, the symptom as reported), and acceptance criteria; asks you for extra context,
-  and who else has a say in the approach; actively determines design involvement (does
-  not rely on a design link being in the ticket); closes once the open questions that
-  shape the criteria are answered or carried forward, each asked with what the ticket
-  says on the point and a recommendation that names what it rests on, or says it is a
-  guess. It only reads the tracker.
+  a bug, the symptom as reported), and acceptance criteria; invites extra context, and
+  who else has a say in the approach; actively determines design involvement (does
+  not rely on a design link being in the ticket). What the ticket leaves open goes on as
+  a premise, with what the ticket says on the point, the answer the work goes on with
+  and what it rests on, or that it is a guess: you can change it then, and you confirm
+  it at the plan. It asks for no approval, and stops for an answer only where that
+  changes the next phase. It only reads the tracker.
 - **Writes:** `understanding.md`, `context.md`; the profile's `Tracker` while it is empty;
   sets `design_involved`, and the title when the ticket started from its id alone.
 - **Hands off to:** `/flow:design` (if design), then `/flow:explore`, or `/flow:plan` on
@@ -65,8 +66,8 @@ run git that writes.
   measures the claims that decide between them (a probe under `spike/` for a behavior,
   a repository-wide search for an absence), or marks them `unverified`; names where the
   project does in two ways something the change will also do (its tests included), and
-  lists each pair among the choices the options leave for the plan. Diverges — does not
-  decide. A **Bug** is explored from a red reproduction first
+  lists each pair, on a line of its own, among the choices the options leave for the
+  plan. Diverges — does not decide, and asks for nothing. A **Bug** is explored from a red reproduction first
   (`skills/explore/BUG.md`, loaded only for bugs): a command that fails on the reported
   symptom, shrunk, then ranked falsifiable hypotheses tested with probes it removes, and
   options whose proof is the reproduction turning green.
@@ -87,7 +88,8 @@ run git that writes.
   runtime tail as a step of its own; writes each step's Proof as a numbered list of
   commands, which the runner runs by number, and the criteria table (each acceptance
   criterion with the level of its proof, its step and the proof's number there, or a
-  `gap` with the reason); asks you the choices explore left for the plan, or lists what it decided
+  `gap` with the reason); asks you, in one message, the approach, the premises understand
+  went on with and the choices explore left for the plan, or lists what it decided
   without asking, each with its basis, and shows that list at approval; marks who
   builds each (`delegate` to a Sonnet subagent, `delegate-light` to a Haiku one, or
   `inline`) and which proofs run `red first` (new behavior, fast enough to run twice).
@@ -101,7 +103,8 @@ run git that writes.
   proof no step holds) and, on the full route, has `flow:plan-reviewer` (Sonnet,
   read-only) read it in a fresh context on Claims, Criteria, Decisions and Steps; it
   checks the findings, corrects what is a fact about the plan, and shows you the rest
-  at approval (`Plan review: off` in the profile skips the reading).
+  at approval (`Plan review: off` in the profile skips the reading). The approval is asked
+  last, on the plan as written, even when you approved an outline of it before.
 - **Writes:** `decisions.md`, `plan.md`, `steps/NN-<slug>.md`; `decision-summary.md`
   when someone else has a say; what the baseline
   measured, in `.specs/PROJECT.md`; sets `proof_definition` and `steps:` in `state.md`,
@@ -120,7 +123,9 @@ run git that writes.
   own change (`state.js diff`, from the snapshot taken when the step started) reviewed
   in a fresh context by `flow:diff-reviewer` (Sonnet, read-only), whose
   cited findings on Spec, Proof and Standards the main session checks (a mechanical
-  `delegate-light` step is reviewed by the main session); opens the human gate and
+  `delegate-light` step is reviewed by the main session); fixes what it would recommend
+  fixing and runs the proofs again, a fix that departs from the step's spec to meet a
+  criterion included and shown as such; opens the human gate and
   records each finding's outcome there (a finding deferred to a later step is written
   into that step's spec); on approval **drafts a commit message** (never commits). A gate
   that waits on the approval alone is recorded as such (`state.js gate <step-id> ready`,

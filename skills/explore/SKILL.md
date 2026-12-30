@@ -82,10 +82,15 @@ options.
 
 7. **List what stays open for the plan**, under **For the plan** in `discoveries.md`:
    one line per choice the options leave unsettled and the code does not answer. Each
-   pair from step 6 has its line: which of the two ways the change follows. The rest
-   are of these kinds: a name a user will see, where something new goes, a nearby fix
-   the change could take in or leave. `/flow:plan` takes its questions for the
-   developer from this list: it asks each line, or decides it in the open.
+   pair from step 6 has a line of its own, which names the two ways and asks which one
+   the change follows. Seven pairs are seven lines: a single line that stands for them
+   ("each pair above") gives the plan nothing to ask, and a pair then gets decided
+   inside a step without a word. The rest are of these kinds: a name a user will see,
+   where something new goes, a nearby fix the change could take in or leave, and a
+   premise under **Open questions** in `understanding.md` that the code or a
+   measurement now answers or contradicts, with what was found. `/flow:plan` takes its
+   questions for the developer from this list: it asks each line, or decides it in the
+   open.
 
 8. **Update state.** With everything saved in `discoveries.md`, set the phase through the
    state script, from the project root:
@@ -98,6 +103,7 @@ options.
 
 Present the options as a short comparison, with what was measured, what stays
 `unverified`, and what is left for the plan. Then name the next command from the `Next:`
-line of the state output, where the developer picks the approach and it becomes a
-recorded decision. The choice builds on this conversation, so it runs in this session;
-`/clear` first only when the session has grown long.
+line of the state output: there the developer picks the approach, confirms the premises
+and approves the plan, all in one place. So this phase ends on that command and asks for
+no choice and no approval of its own. The plan builds on this conversation, so it runs
+in this session; `/clear` first only when the session has grown long.

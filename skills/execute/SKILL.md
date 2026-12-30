@@ -100,8 +100,8 @@ and stop.
      regressing to `/flow:plan` (record the reason in `decisions.md`; the move is
      `state.js <ticket-id> phase plan --reason "<why>"`).
 
-4. **Review the change in a fresh context.** The step's own change comes from the state
-   script:
+4. **Review the change in a fresh context, and fix what it finds.** The step's own
+   change comes from the state script:
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/state.js" <ticket-id> diff <step-id>
@@ -113,10 +113,25 @@ and stop.
    `flow:diff-reviewer`, passing the ticket id, the step id and the project root; it
    takes the same diff from the script, reads the change cold and reports cited
    findings on three axes: Spec (missing, scope, wrong), Proof (tautological, internal,
-   untested) and Standards. Each finding is a lead: open its cited lines before you
-   take it to the gate. One review per step: after changes requested at the gate, check
+   untested) and Standards. Each finding is a lead: open its cited lines, and give each
+   one you confirm the outcome you recommend. One review per step: after a fix, check
    the new change against the findings it answers, and review again only when the
    developer asks.
+   - **A finding you would fix is fixed now**, before the gate, so the developer sees the
+     step as you recommend it and not a list of corrections to order. A new behavior
+     takes its test red first where that is fast; then run the step's proofs again
+     (`--proof all`). A fix whose proofs still fail after three attempts goes to the
+     gate as it is.
+   - **That includes a fix that departs from the step's Spec or Changes**, when what they
+     ask misses an acceptance criterion or gives a wrong result. Bring the line of the
+     spec up to what was built, and write under the step's **Gate** what it said before,
+     what the code does now and the criterion or the fact behind it: the developer sees
+     each of these at the gate, and undoing one is theirs to ask.
+   - **What waits for the developer**, as a question at the gate, is a fix that would
+     change what an acceptance criterion asks or a decision they made (`decisions.md`,
+     an answer of theirs), and a choice between results a user would see differently
+     with nothing on disk to settle it. So does a finding you would accept or defer: it
+     goes to the gate with your recommendation.
    - A `delegate-light` step, a mechanical mirror of existing code, is reviewed here
      instead, against its Spec and Changes, from the same diff.
    - When the script prints `[skip]` (no snapshot), the change is the uncommitted work:
@@ -127,7 +142,9 @@ and stop.
 5. **Open the human gate.** A passing proof readies the step for the gate; the
    developer's approval is what makes it `proven`. Present the evidence with the
    runner's notes, the step's changed files, and the review findings you confirmed, by
-   axis, and ask the developer to validate them: approve / request changes / regress.
+   axis: what was fixed, with each departure from the spec first (what it asked, what
+   was built, why), then what waits for a decision, with your recommendation. Ask the
+   developer to validate them: approve / request changes / regress.
    - **A gate that waits on the approval alone** (every proof passed on the code as it
      is, no confirmed finding is left without an outcome, no question is open) can also
      be approved by the developer's next `/flow:execute`. Write under the step's
@@ -150,8 +167,9 @@ and stop.
      the gate is answered here, in the session.
 
    Record the decision (who + when) in the step's **Gate** section, and under it each
-   finding that reached the gate, with its outcome: `fixed` (and the run that shows
-   it), `accepted` (why it stands), `rejected` (why it does not hold), or
+   finding you confirmed, with its outcome: `fixed` (the run that shows it, and the
+   departure from the spec where it is one), `accepted` (why it stands), `rejected`
+   (why it does not hold), or
    `deferred to step NN`. A deferred finding is written into that step's spec in the
    same turn, so the step that inherits it has to build and prove it: a line under its
    **Changes**, `Carried from step NN: <the finding, with its path:line>`, and under
@@ -201,8 +219,10 @@ it alone talks to the developer and writes `state.md`.
   with `model: opus`), or build it inline. Log the escalation with
   `state.js <ticket-id> log "<text>"`; a `delegate-light` step that needed more is a
   signal for the next plan.
-- **Changes requested at the gate** go to the same agent, which keeps its context; it
-  re-runs the proof through the runner.
+- **Fixes before the gate, and changes requested at it,** go to the same agent, which
+  keeps its context: name each finding with its lines and the fix, and say where the fix
+  departs from the step's Spec, so the agent does not stop on the difference. It re-runs
+  the proof through the runner.
 
 ## Handoff
 
